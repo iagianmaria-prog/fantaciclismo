@@ -25,6 +25,9 @@ class DatabaseSeeder extends Seeder
 
             // 3. (NUOVO) Crea le impostazioni di gioco di default (initial_budget, etc.)
             SettingSeeder::class,
+
+            // 4. Crediti per posizione (classica, tappa, cronometro)
+            RaceCreditRuleSeeder::class,
         ]);
     }
 }

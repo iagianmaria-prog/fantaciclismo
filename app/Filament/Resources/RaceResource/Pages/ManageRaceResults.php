@@ -8,6 +8,7 @@ use App\Models\RaceResult;
 use App\Models\Rider;
 use App\Models\RaceCreditRule;
 use App\Models\RaceLineup;
+use App\Services\ProCyclingStatsImporter;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Pages\Page;
@@ -20,6 +21,7 @@ use Filament\Notifications\Notification;
 use Filament\Actions;
 use Illuminate\Support\Facades\DB;
 use Livewire\WithFileUploads;
+use RuntimeException;
 
 class ManageRaceResults extends Page implements HasTable
 {
@@ -32,6 +34,13 @@ class ManageRaceResults extends Page implements HasTable
     protected static string $view = 'filament.resources.race-resource.pages.manage-race-results';
 
     public $csvFile;
+
+    public string $pcsUrl = '';
+
+    public string $pcsText = '';
+
+    /** @var array<int, array{position: int, name: string, rider_id: ?int, rider_name: ?string, credits: int}> */
+    public array $preview = [];
 
     public function mount(int | string $record): void
     {
@@ -210,6 +219,77 @@ class ManageRaceResults extends Page implements HasTable
                 ->danger()
                 ->send();
         }
+    }
+
+    public function loadFromUrl(ProCyclingStatsImporter $importer): void
+    {
+        $this->validate(['pcsUrl' => 'required|url']);
+
+        try {
+            $this->buildPreview($importer, $importer->parseHtml($importer->fetch($this->pcsUrl)));
+        } catch (RuntimeException $e) {
+            Notification::make()->title('Import non riuscito')->body($e->getMessage())->danger()->send();
+        }
+    }
+
+    public function loadFromText(ProCyclingStatsImporter $importer): void
+    {
+        $this->validate(['pcsText' => 'required|string']);
+
+        $this->buildPreview($importer, $importer->parseText($this->pcsText));
+    }
+
+    private function buildPreview(ProCyclingStatsImporter $importer, array $rows): void
+    {
+        if (empty($rows)) {
+            $this->preview = [];
+            Notification::make()
+                ->title('Nessun risultato trovato')
+                ->body('Controlla che sia la pagina risultati di una gara conclusa.')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $this->preview = array_map(fn (array $row) => $row + [
+            'credits' => RaceResult::calculateCredits($this->record->type, $row['position']),
+        ], $importer->matchRiders($rows));
+    }
+
+    public function confirmImport(): void
+    {
+        $matched = array_filter($this->preview, fn ($row) => $row['rider_id'] !== null);
+
+        if (empty($matched)) {
+            Notification::make()->title('Nessun corridore della lega da importare')->warning()->send();
+            return;
+        }
+
+        DB::transaction(function () use ($matched) {
+            foreach ($matched as $row) {
+                RaceResult::updateOrCreate(
+                    ['race_id' => $this->record->id, 'rider_id' => $row['rider_id']],
+                    ['position' => $row['position'], 'credits_earned' => $row['credits']]
+                );
+            }
+        });
+
+        $skipped = count($this->preview) - count($matched);
+
+        Notification::make()
+            ->title('Import completato')
+            ->body(count($matched) . " risultati importati. {$skipped} corridori non presenti nella lega sono stati ignorati.")
+            ->success()
+            ->send();
+
+        $this->cancelPreview();
+    }
+
+    public function cancelPreview(): void
+    {
+        $this->preview = [];
+        $this->pcsUrl = '';
+        $this->pcsText = '';
     }
 
     public function distributeCredits(): void

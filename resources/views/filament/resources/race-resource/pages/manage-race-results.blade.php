@@ -36,6 +36,104 @@
             </div>
         </x-filament::section>
 
+        {{-- Import da ProCyclingStats --}}
+        <x-filament::section>
+            <x-slot name="heading">
+                Import da ProCyclingStats
+            </x-slot>
+            <x-slot name="description">
+                I crediti sono calcolati in automatico dalla posizione e dal tipo di gara ({{ $this->record->type_label }}).
+            </x-slot>
+
+            @if (empty($preview))
+                <div x-data="{ mode: 'url' }" class="space-y-4">
+                    <div class="flex gap-2">
+                        <x-filament::button size="sm" x-on:click="mode = 'url'" x-bind:class="mode === 'url' ? '' : 'opacity-50'">
+                            Da link
+                        </x-filament::button>
+                        <x-filament::button size="sm" color="gray" x-on:click="mode = 'text'" x-bind:class="mode === 'text' ? '' : 'opacity-50'">
+                            Incolla testo
+                        </x-filament::button>
+                    </div>
+
+                    <form x-show="mode === 'url'" wire:submit="loadFromUrl" class="space-y-3">
+                        <p class="text-sm text-gray-500">
+                            Incolla il link della pagina risultati, es. <code>https://www.procyclingstats.com/race/milano-sanremo/2026/result</code>
+                        </p>
+                        <x-filament::input.wrapper>
+                            <x-filament::input type="url" wire:model="pcsUrl" placeholder="https://www.procyclingstats.com/race/..." />
+                        </x-filament::input.wrapper>
+                        @error('pcsUrl') <span class="text-sm text-danger-600">{{ $message }}</span> @enderror
+                        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="loadFromUrl">
+                            <span wire:loading.remove wire:target="loadFromUrl">Carica anteprima</span>
+                            <span wire:loading wire:target="loadFromUrl">Scaricamento...</span>
+                        </x-filament::button>
+                    </form>
+
+                    <form x-show="mode === 'text'" x-cloak wire:submit="loadFromText" class="space-y-3">
+                        <p class="text-sm text-gray-500">
+                            Apri la pagina risultati su ProCyclingStats, seleziona le righe della classifica, copia (Cmd+C) e incolla qui.
+                        </p>
+                        <textarea
+                            wire:model="pcsText"
+                            rows="8"
+                            class="block w-full rounded-lg border-gray-300 text-sm shadow-sm dark:bg-gray-900 dark:border-gray-700"
+                            placeholder="1	POGAČAR Tadej	UAE Team Emirates ..."
+                        ></textarea>
+                        @error('pcsText') <span class="text-sm text-danger-600">{{ $message }}</span> @enderror
+                        <x-filament::button type="submit">Carica anteprima</x-filament::button>
+                    </form>
+                </div>
+            @else
+                @php
+                    $matchedCount = collect($preview)->whereNotNull('rider_id')->count();
+                @endphp
+
+                <p class="text-sm mb-3">
+                    <strong>{{ $matchedCount }}</strong> corridori della lega trovati su {{ count($preview) }} in classifica.
+                    Verranno importati solo quelli in verde.
+                </p>
+
+                <div class="max-h-96 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 dark:bg-gray-800 sticky top-0">
+                            <tr class="text-left">
+                                <th class="px-3 py-2">Pos.</th>
+                                <th class="px-3 py-2">Nome su PCS</th>
+                                <th class="px-3 py-2">Corridore lega</th>
+                                <th class="px-3 py-2 text-right">Crediti</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($preview as $row)
+                                <tr class="border-t border-gray-100 dark:border-gray-800 {{ $row['rider_id'] ? '' : 'text-gray-400' }}">
+                                    <td class="px-3 py-1.5">{{ $row['position'] }}</td>
+                                    <td class="px-3 py-1.5">{{ $row['name'] }}</td>
+                                    <td class="px-3 py-1.5">
+                                        @if ($row['rider_id'])
+                                            <span class="text-success-600 font-medium">{{ $row['rider_name'] }}</span>
+                                        @else
+                                            non in lega
+                                        @endif
+                                    </td>
+                                    <td class="px-3 py-1.5 text-right">{{ $row['rider_id'] ? $row['credits'] . 'M' : '—' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex gap-2 mt-4">
+                    <x-filament::button color="success" wire:click="confirmImport" :disabled="$matchedCount === 0">
+                        Conferma import ({{ $matchedCount }})
+                    </x-filament::button>
+                    <x-filament::button color="gray" wire:click="cancelPreview">
+                        Annulla
+                    </x-filament::button>
+                </div>
+            @endif
+        </x-filament::section>
+
         {{-- Import CSV --}}
         <x-filament::section>
             <x-slot name="heading">
