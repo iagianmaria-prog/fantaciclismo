@@ -89,7 +89,7 @@ class LeagueManagement extends Page
         DB::table('race_lineup_rider')->delete();
         RaceLineup::query()->delete();
         RaceResult::query()->delete();
-        Race::query()->update(['status' => 'upcoming']);
+        Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
 
         Notification::make()
             ->title('Dati gare eliminati')
@@ -108,7 +108,7 @@ class LeagueManagement extends Page
             DB::table('race_lineup_rider')->delete();
             RaceLineup::query()->delete();
             RaceResult::query()->delete();
-            Race::query()->update(['status' => 'upcoming']);
+            Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
             Rider::query()->update(['player_team_id' => null]);
 
             $initialBudget = SettingManager::get('initial_budget');
@@ -144,7 +144,7 @@ class LeagueManagement extends Page
             RaceLineup::query()->delete();
             Rider::query()->update(['player_team_id' => null]);
             PlayerTeam::query()->delete();
-            Race::query()->update(['status' => 'upcoming']);
+            Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
             RaceResult::query()->delete();
 
             DB::commit();
@@ -358,7 +358,7 @@ class LeagueManagement extends Page
             // 5. Reset dati gare (opzionale - manteniamo lo storico)
             DB::table('race_lineup_rider')->delete();
             RaceLineup::query()->delete();
-            Race::query()->update(['status' => 'upcoming']);
+            Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
             $report[] = "Formazioni azzerate, gare resettate";
 
             DB::commit();

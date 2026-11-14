@@ -16,11 +16,13 @@ class Race extends Model
         'lineup_deadline',
         'status',
         'description',
+        'credits_distributed_at',
     ];
 
     protected $casts = [
         'date' => 'date',
         'lineup_deadline' => 'datetime',
+        'credits_distributed_at' => 'datetime',
     ];
 
     // Relazioni

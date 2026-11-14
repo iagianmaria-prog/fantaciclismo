@@ -306,7 +306,22 @@ class ManageRaceResults extends Page implements HasTable
         DB::beginTransaction();
 
         try {
-            $lineups = $this->record->lineups()->with(['playerTeam', 'riders'])->get();
+            // Il lock impedisce che due clic ravvicinati distribuiscano i crediti due volte
+            $race = Race::lockForUpdate()->findOrFail($this->record->id);
+
+            if ($race->credits_distributed_at !== null) {
+                DB::rollBack();
+                $this->record->refresh();
+
+                Notification::make()
+                    ->title('Crediti già distribuiti')
+                    ->body('I crediti di questa gara sono stati distribuiti il ' . $race->credits_distributed_at->format('d/m/Y H:i') . '.')
+                    ->warning()
+                    ->send();
+                return;
+            }
+
+            $lineups = $race->lineups()->with(['playerTeam', 'riders'])->get();
             $creditsDistributed = 0;
 
             foreach ($lineups as $lineup) {
@@ -318,11 +333,13 @@ class ManageRaceResults extends Page implements HasTable
                 }
             }
 
-            // Imposta la gara come completata
-            $this->record->status = 'completed';
-            $this->record->save();
+            $race->status = 'completed';
+            $race->credits_distributed_at = now();
+            $race->save();
 
             DB::commit();
+
+            $this->record->refresh();
 
             Notification::make()
                 ->title('Crediti distribuiti')
@@ -345,7 +362,8 @@ class ManageRaceResults extends Page implements HasTable
     {
         return [
             Actions\Action::make('distributeCredits')
-                ->label('Distribuisci Crediti')
+                ->label(fn () => $this->record->credits_distributed_at ? 'Crediti già distribuiti' : 'Distribuisci Crediti')
+                ->disabled(fn () => $this->record->credits_distributed_at !== null)
                 ->icon('heroicon-o-currency-euro')
                 ->color('success')
                 ->requiresConfirmation()
