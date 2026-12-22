@@ -1,20 +1,261 @@
 # GUIDA COMPLETA — FANTACICLISMO
 
 ## Indice
-1. [Avvio Rapido](#1-avvio-rapido)
-2. [Account e Accessi](#2-account-e-accessi)
-3. [Pannello Admin](#3-pannello-admin)
-4. [Lato Giocatore](#4-lato-giocatore)
-5. [Workflow Tipico di una Stagione](#5-workflow-tipico-di-una-stagione)
-6. [Formato File CSV](#6-formato-file-csv)
-7. [Impostazioni di Gioco](#7-impostazioni-di-gioco)
-8. [Risoluzione Problemi](#8-risoluzione-problemi)
+1. [Accessi](#1-accessi)
+2. [Pannello Admin](#2-pannello-admin)
+3. [Lato Giocatore](#3-lato-giocatore)
+4. [Come si calcolano i punti](#4-come-si-calcolano-i-punti)
+5. [Una stagione dall'inizio alla fine](#5-una-stagione-dallinizio-alla-fine)
+6. [Formati dei file CSV](#6-formati-dei-file-csv)
+7. [Impostazioni di gioco](#7-impostazioni-di-gioco)
+8. [Sviluppo in locale e messa online](#8-sviluppo-in-locale-e-messa-online)
+9. [Risoluzione problemi](#9-risoluzione-problemi)
 
 ---
 
-## 1. Avvio Rapido
+## 1. Accessi
 
-### Primo avvio (solo la prima volta)
+### Online (lega vera)
+| Pagina | Link |
+|--------|------|
+| Home | https://fantaciclismo-app-production-xsuyxn.laravel.cloud |
+| Registrazione giocatori | https://fantaciclismo-app-production-xsuyxn.laravel.cloud/register |
+| Login giocatori | https://fantaciclismo-app-production-xsuyxn.laravel.cloud/login |
+| **Pannello admin** | https://fantaciclismo-app-production-xsuyxn.laravel.cloud/admin |
+
+L'admin online è l'email impostata nella variabile `ADMIN_EMAIL` su Laravel Cloud, con la password di `ADMIN_PASSWORD`. Solo quell'email può entrare nel pannello.
+
+### In locale (prove sul Mac)
+| Pagina | Link |
+|--------|------|
+| Home | http://localhost:8000 |
+| Pannello admin | http://localhost:8000/admin |
+
+Admin locale predefinito: `admin@test.com` / `password` (creato da `php artisan db:seed`).
+
+### Nuovi giocatori
+Si registrano da soli dalla pagina di registrazione. Dopo il primo login l'app li porta a creare la squadra. In alternativa l'admin li crea da **Users**.
+
+---
+
+## 2. Pannello Admin
+
+### 2.1 Users
+Crea, modifica ed elimina gli account.
+
+### 2.2 Squadre
+- Crea una squadra e assegnala a un utente
+- Modifica il budget
+- Elimina una squadra: i suoi corridori tornano svincolati
+
+### 2.3 Rider Categories (categorie corridori)
+- Crea, rinomina, elimina
+- Una categoria con corridori associati non si può eliminare (il pannello lo segnala)
+- Il **nome** decide il limite di rosa: il sistema cerca l'impostazione `max_` + nome in minuscolo. Usa `Next_Gen` (con underscore), non `Next Gen`, per agganciare `max_next_gen`
+
+### 2.4 Riders (corridori)
+- Creazione manuale o **"Importa Corridori da CSV"** (formato nella sezione 6)
+- Per ogni corridore:
+
+| Campo | Significato |
+|-------|-------------|
+| Valore base | Valore di partenza, resta come riferimento storico |
+| Valore corrente | Valore attuale, modificabile a mano; in tabella è verde se sopra il base, rosso se sotto |
+| Prezzo pagato | Quanto l'ha pagato la squadra all'asta (automatico) |
+| Anni contratto / rimanenti | Durata del contratto e quanto manca |
+| Squadra | Squadra fantasy proprietaria |
+
+### 2.5 Auctions (aste)
+| Tipo | Quando | Contratto assegnato |
+|------|--------|---------------------|
+| `initial` | Inizio stagione | 2 anni |
+| `repair` | Durante la stagione | 1 anno |
+
+Imposti data e ora di inizio e fine: l'asta **si apre e si chiude da sola** (programmata → aperta → chiusa).
+
+### 2.6 Gare
+**Scheda gara:**
+| Campo | Note |
+|-------|------|
+| Tipo | Classica, Tappa, Cronometro: sceglie la tabella crediti |
+| Importanza | Moltiplicatore dei crediti: ×1,5 monumento, ×1 classica WorldTour, ×0,5 gara minore, oppure un valore libero da 0,1 a 5 |
+| Corridori schierabili | Massimo di corridori per formazione |
+| Deadline formazione | Dopo questa data e ora le formazioni sono chiuse |
+| Stato | In arrivo → Formazioni aperte → In corso → Completata |
+
+**Risultati** (azione "Risultati" nella tabella gare):
+1. **Import da ProCyclingStats**
+   - *Da link*: incolla l'URL della pagina risultati (es. `https://www.procyclingstats.com/race/milano-sanremo/2026/result`)
+   - *Incolla testo*: apri la pagina PCS nel browser, copia la classifica, incollala. Usalo se il link viene bloccato
+   - Compare un'anteprima: posizione, nome PCS, corridore della lega abbinato (in verde) o "non in lega", crediti calcolati. Accenti, maiuscole e ordine nome/cognome non contano. I ritirati (DNF) vengono saltati
+   - "Conferma import" salva solo i corridori in verde
+   - Le gare a tappe si importano una tappa alla volta
+2. **Import da CSV** (formato nella sezione 6)
+3. **"Aggiungi Risultato"** per inserire o correggere a mano un singolo risultato
+4. **"Distribuisci Crediti"**: aggiunge al budget di ogni squadra i crediti dei corridori che aveva in formazione e mette la gara in "Completata". Si usa **una sola volta** per gara: dopo diventa grigio ("Crediti già distribuiti")
+
+### 2.7 Regole crediti
+Le tabelle dei crediti per posizione, una per tipo di gara.
+- Modifica i crediti di una posizione
+- Aggiungi posizioni (es. premiare fino al 30°)
+- Una posizione può comparire una sola volta per tipo di gara
+- **"Ripristina tabelle predefinite"** riporta le posizioni standard ai valori originali; quelle aggiunte restano
+
+### 2.8 Scambi
+Tutti gli scambi tra squadre: chi propone, chi riceve, corridori offerti e richiesti, crediti, stato, motivo del rifiuto. Filtri per stato e per squadra.
+
+### 2.9 Regole del Gioco (impostazioni)
+Budget, limiti per categoria, contratti, svalutazione, stipendi, svincoli. Elenco completo nella sezione 7.
+
+### 2.10 Gestione Lega
+**Statistiche** della lega (squadre, corridori, gare, scambi).
+
+**Azzeramenti:**
+| Azione | Effetto |
+|--------|---------|
+| Reset budget | Tutte le squadre tornano al budget iniziale |
+| Svincola tutti | Tutti i corridori tornano liberi |
+| Elimina scambi | Cancella lo storico scambi |
+| Elimina dati gare | Cancella formazioni e risultati; le gare tornano "In arrivo" e i crediti si possono ridistribuire |
+| Elimina squadre | Cancella tutte le squadre |
+| Reset completo | Scambi, dati gare, corridori svincolati, budget iniziali |
+
+**Fine stagione:**
+| Azione | Effetto |
+|--------|---------|
+| Decrementa contratti | −1 anno a tutti i contratti |
+| Svincola scaduti | Libera i corridori con 0 anni rimanenti, senza rimborso |
+| Applica svalutazione | Riduce il valore corrente della percentuale impostata (minimo 1M) |
+| Deduci stipendi | Toglie dal budget di ogni squadra gli stipendi della rosa |
+| **Fine stagione completa** | Tutte le operazioni in sequenza, poi azzera formazioni e gare |
+
+---
+
+## 3. Lato Giocatore
+
+| Pagina | Indirizzo | Cosa fai |
+|--------|-----------|----------|
+| Crea squadra | `/create-team` | Scegli il nome (univoco), ricevi il budget iniziale |
+| La mia squadra | `/dashboard` | Rosa con categoria, valore, prezzo pagato, anni di contratto; budget; svincolo |
+| Asta | `/auction` | Compri corridori liberi quando un'asta è aperta |
+| Mercato | `/market` | Proponi e gestisci scambi |
+| Storico scambi | `/market/history` | Scambi conclusi, rifiutati, annullati |
+| Gare | `/races` | Formazioni, risultati, classifica della gara |
+| Classifica | `/leaderboard` | Classifica generale e dettaglio di ogni squadra |
+| Statistiche | `/statistics` | Numeri della tua squadra |
+
+### 3.1 Asta
+- Vedi il tipo di asta (iniziale in blu, riparazione in arancione) e la durata del contratto che riceverai
+- Il prezzo è il valore corrente del corridore
+- L'acquisto è bloccato se il budget non basta o se hai già il massimo di corridori di quella categoria
+- Se due giocatori comprano lo stesso corridore nello stesso istante, lo prende solo il primo
+
+### 3.2 Svincolo
+Dalla dashboard. Recuperi una percentuale del **valore base** (oggi il 50% durante la stagione) e il corridore torna libero.
+
+### 3.3 Scambi
+- Scegli la squadra, i corridori che offri, quelli che chiedi, ed eventualmente crediti da offrire **o** da chiedere (non entrambi, non negativi)
+- Chi riceve accetta o rifiuta (con motivo); chi propone può annullare finché è in attesa
+- L'accettazione è bloccata se una delle due squadre supererebbe un limite di categoria, se un corridore non è più disponibile o se il budget non basta
+
+### 3.4 Gare e formazioni
+- Quando una gara ha le formazioni aperte, scegli i corridori (fino al numero indicato) e salvi; puoi modificare fino alla deadline
+- A gara conclusa vedi risultati, crediti della tua squadra e classifica della gara
+
+---
+
+## 4. Come si calcolano i punti
+
+**Crediti di un corridore in una gara = crediti della tabella per la sua posizione × importanza della gara**
+
+Tabelle predefinite (modificabili in Regole crediti):
+
+| Posizione | Classica | Tappa | Cronometro |
+|-----------|----------|-------|------------|
+| 1° | 100 | 50 | 40 |
+| 2° | 80 | 40 | 32 |
+| 3° | 70 | 35 | 28 |
+| 5° | 55 | 27 | 22 |
+| 10° | 30 | 15 | 12 |
+| 20° | 6 | 2 | — |
+| oltre | 0 | 0 | 0 |
+
+Esempi: vincitore della Sanremo (classica, ×1,5) = 150. Terzo di una classica minore (×0,5) = 35.
+
+**Alla squadra arrivano solo i crediti dei corridori che aveva in formazione per quella gara.** Avere un corridore in rosa non basta.
+
+I crediti vanno nel **budget della squadra** e nella **classifica generale**. Il **valore del corridore non cambia** con i risultati: cambia solo a mano (admin) o con la svalutazione di fine stagione.
+
+---
+
+## 5. Una stagione dall'inizio alla fine
+
+1. **Preparazione (admin):** impostazioni, categorie, import corridori, controllo Regole crediti, creazione asta iniziale
+2. **Asta iniziale (giocatori):** registrazione, creazione squadra, acquisti (contratti di 2 anni)
+3. **Durante la stagione:**
+   - Admin crea le gare con tipo e importanza, e apre le formazioni
+   - Giocatori schierano le formazioni e fanno scambi
+   - Admin importa i risultati e clicca "Distribuisci Crediti"
+   - Se serve, admin apre un'asta di riparazione (contratti di 1 anno)
+4. **Fine stagione (admin):** Gestione Lega → "Fine stagione completa"
+5. **Nuova stagione:** eventuale ritocco dei valori, nuova asta, si riparte
+
+---
+
+## 6. Formati dei file CSV
+
+### 6.1 Corridori (Riders → "Importa Corridori da CSV")
+Separatore **punto e virgola**, prima riga con queste intestazioni esatte:
+```csv
+Cognome;Nome;Categoria;Prezzo;Team_Ufficiale
+Pogacar;Tadej;GC;120;UAE Team Emirates
+Vingegaard;Jonas;GC;115;Visma-Lease a Bike
+Del Toro;Isaac;Next_Gen;65;UAE Team Emirates
+```
+| Colonna | Obbligatoria | Note |
+|---------|--------------|------|
+| Cognome, Nome | Sì | Salvato come "Cognome Nome" |
+| Categoria | Sì | Se non esiste viene creata |
+| Prezzo | Sì | Valore base in milioni |
+| Team_Ufficiale | No | Squadra reale |
+| Contratto_Anni | No | Anni di contratto |
+| Contratto_Rimanenti | No | Se manca, uguale a Contratto_Anni |
+
+Salva il file come CSV UTF-8.
+
+### 6.2 Risultati gara (Risultati → "Importa CSV")
+Prima riga di intestazione (ignorata), poi nome, posizione, crediti. Separatore virgola o punto e virgola, riconosciuto da solo:
+```csv
+corridore;posizione;crediti
+Pogacar Tadej;1;100
+Vingegaard Jonas;2;80
+```
+Con il CSV i crediti sono quelli scritti nel file: tabelle e importanza non vengono applicate. Per il calcolo automatico usa l'import da ProCyclingStats.
+
+---
+
+## 7. Impostazioni di gioco
+
+Pannello admin → **Regole del Gioco**.
+
+| Chiave | Predefinito | Significato |
+|--------|-------------|-------------|
+| initial_budget | 700 | Budget iniziale (milioni) |
+| team_size | 45 | Corridori per squadra |
+| contract_duration_initial | 2 | Anni di contratto, asta iniziale |
+| contract_duration_repair | 1.5 | Anni di contratto, asta di riparazione (si usa la parte intera: 1) |
+| max_gc, max_puncher, max_pave, max_velocisti, max_cronomen, max_gregari, max_next_gen | 8, 8, 5, 7, 3, 6, 8 | Massimo per categoria |
+| release_recovery_percentage_mid_season | 50 | % del valore base recuperata con uno svincolo |
+| release_recovery_percentage_pre_season | 100 | % recuperata prima della stagione |
+| annual_devaluation_percentage | 20 | Svalutazione di fine stagione |
+| salary_percentage | 20 | Stipendio = % del valore |
+| min_salary_amount | 1 | Stipendio minimo |
+
+---
+
+## 8. Sviluppo in locale e messa online
+
+### Primo avvio sul Mac
 ```bash
 cd ~/fantaciclismo
 composer install
@@ -27,429 +268,45 @@ npm install && npm run build
 php artisan serve
 ```
 
-### Avvio normale (ogni volta)
+### Aggiornare dopo una modifica
 ```bash
 cd ~/fantaciclismo
+git pull
+php artisan migrate
 php artisan serve
 ```
+Per verificare che tutto funzioni: `php artisan test`.
 
-### URL di accesso
-| Pagina | URL |
-|--------|-----|
-| Home | http://localhost:8000 |
-| Login | http://localhost:8000/login |
-| Registrazione | http://localhost:8000/register |
-| **Pannello Admin** | http://localhost:8000/admin |
-
----
-
-## 2. Account e Accessi
-
-### Account Admin Pre-configurato
-| Campo | Valore |
-|-------|--------|
-| Email | `admin@test.com` |
-| Password | `password` |
-
-> **Nota:** Questo account viene creato automaticamente con `php artisan db:seed`. Ha accesso al pannello admin.
-
-### Creare Nuovi Giocatori
-I giocatori si registrano autonomamente da http://localhost:8000/register
-
-Oppure l'admin può crearli dal pannello admin:
-1. Vai a `/admin`
-2. Clicca **Users** nel menu
-3. Clicca **Create User**
-4. Compila nome, email, password
-
----
-
-## 3. Pannello Admin
-
-Accesso: http://localhost:8000/admin
-
-### 3.1 Dashboard
-Statistiche generali della lega.
-
-### 3.2 Categorie Corridori
-**Menu:** Rider Categories
-
-Categorie predefinite:
-- GC (Classifica Generale)
-- Velocista
-- Scalatore
-- Passista
-- Altro
-
-**Azioni:**
-- ✅ Creare nuove categorie
-- ✅ Modificare categorie esistenti
-- ✅ Eliminare categorie (solo se non hanno corridori associati)
-
-### 3.3 Corridori (Riders)
-**Menu:** Riders
-
-**Campi principali:**
-| Campo | Descrizione |
-|-------|-------------|
-| Name | Nome del corridore |
-| Real Team | Squadra reale (es. UAE, Jumbo) |
-| Category | Categoria (GC, Velocista, ecc.) |
-| Initial Value | Valore base in fantamilioni |
-| Current Value | Valore attuale (modificabile manualmente) |
-| Purchase Price | Prezzo pagato all'acquisto (automatico) |
-| Contract Years | Durata contratto iniziale |
-| Contract Remaining | Anni rimanenti |
-| Player Team | Squadra fantasy proprietaria |
-
-**Azioni:**
-- ✅ Creare corridori manualmente
-- ✅ Importare da CSV (vedi sezione 6)
-- ✅ Modificare valore corrente (svalutazione/rivalutazione manuale)
-- ✅ Assegnare/rimuovere da squadre
-
-### 3.4 Squadre Fantasy (Player Teams)
-**Menu:** Player Teams
-
-**Azioni:**
-- ✅ Vedere tutte le squadre
-- ✅ Modificare budget
-- ✅ Vedere rosa corridori
-
-### 3.5 Aste (Auctions)
-**Menu:** Auctions
-
-**Tipi di asta:**
-| Tipo | Descrizione | Durata contratto default |
-|------|-------------|--------------------------|
-| `initial` | Asta iniziale (inizio stagione) | 2 anni |
-| `repair` | Asta di riparazione (durante stagione) | 1 anno |
-
-**Stati dell'asta:**
-| Stato | Descrizione |
-|-------|-------------|
-| `scheduled` | Programmata, non ancora iniziata |
-| `open` | Aperta, i giocatori possono acquistare |
-| `closed` | Chiusa |
-
-> **Automatismo:** Le aste passano automaticamente da `scheduled` a `open` quando arriva l'ora di inizio, e da `open` a `closed` quando arriva l'ora di fine. Non devi cambiarle manualmente.
-
-**Creare un'asta:**
-1. Clicca **Create Auction**
-2. Nome: es. "Asta Iniziale 2026"
-3. Tipo: `initial` o `repair`
-4. Starts At: data/ora inizio
-5. Ends At: data/ora fine
-6. Status: `scheduled`
-
-### 3.6 Gare (Races)
-**Menu:** Races
-
-**Stati della gara:**
-| Stato | Descrizione |
-|-------|-------------|
-| `upcoming` | Gara futura, formazioni non ancora aperte |
-| `lineup_open` | Formazioni aperte |
-| `in_progress` | Gara in corso |
-| `completed` | Gara conclusa |
-
-**Workflow gara:**
-1. Crea gara con stato `upcoming`
-2. Cambia a `lineup_open` quando vuoi aprire le formazioni
-3. I giocatori inseriscono le formazioni
-4. Dopo la deadline, cambia a `in_progress`
-5. Inserisci i risultati (posizioni e crediti)
-6. Cambia a `completed`
-
-**Inserire risultati:**
-1. Apri la gara
-2. Clicca **Manage Results**
-3. Per ogni corridore: posizione e crediti guadagnati
-4. Oppure importa da CSV
-
-### 3.7 Scambi (Trades)
-**Menu:** Trades
-
-Visualizza tutti gli scambi tra squadre:
-- Squadra proponente e ricevente
-- Corridori offerti e richiesti
-- Compenso in crediti
-- Stato (pending, accepted, rejected, cancelled)
-- Motivazione rifiuto
-
-### 3.8 Gestione Lega (League Management)
-**Menu:** League Management
-
-**Azioni disponibili:**
-
-| Azione | Descrizione |
-|--------|-------------|
-| **Reset Budget** | Riporta tutte le squadre al budget iniziale |
-| **Svincola Tutti i Corridori** | Libera tutti i corridori dalle squadre |
-| **Elimina Tutti gli Scambi** | Cancella lo storico scambi |
-| **Elimina Dati Gare** | Cancella formazioni e risultati |
-| **Elimina Squadre** | Cancella tutte le squadre fantasy |
-| **Reset Completo** | Tutto quanto sopra insieme |
-
-**Operazioni Fine Stagione:**
-
-| Azione | Descrizione |
-|--------|-------------|
-| **Decrementa Contratti** | -1 anno a tutti i contratti |
-| **Svincola Scaduti** | Libera corridori con 0 anni rimanenti |
-| **Applica Svalutazione** | Riduce il valore corrente (% da impostazioni) |
-| **Deduci Stipendi** | Sottrae stipendi dal budget squadre |
-| **Fine Stagione Completa** | Esegue tutto in ordine |
-
-### 3.9 Impostazioni (Settings)
-**Menu:** Settings
-
-Tutte le regole di gioco modificabili (vedi sezione 7).
-
----
-
-## 4. Lato Giocatore
-
-### 4.1 Registrazione e Login
-1. Vai a http://localhost:8000/register
-2. Inserisci nome, email, password
-3. Dopo il login, verrai reindirizzato alla creazione squadra
-
-### 4.2 Creazione Squadra
-- URL: http://localhost:8000/create-team
-- Scegli un nome univoco
-- Ricevi il budget iniziale (default: 700M)
-
-### 4.3 Dashboard
-- URL: http://localhost:8000/dashboard
-- Vedi la tua rosa con:
-  - Nome corridore
-  - Categoria
-  - Valore effettivo (con indicatore se diverso dal base)
-  - Prezzo pagato
-  - Anni contratto rimanenti
-- Vedi il tuo budget
-
-### 4.4 Asta
-- URL: http://localhost:8000/auction
-- Appare solo se c'è un'asta aperta
-- Mostra:
-  - Tipo asta (Iniziale = blu, Riparazione = arancione)
-  - Durata contratto che verrà assegnato
-  - Lista corridori disponibili
-- Clicca **Acquista** per comprare un corridore
-- Il sistema verifica automaticamente:
-  - Budget sufficiente
-  - Limite categoria non superato
-
-### 4.5 Mercato Scambi
-- URL: http://localhost:8000/market
-
-**Proporre uno scambio:**
-1. Seleziona la squadra avversaria
-2. Seleziona corridori da offrire (tuoi)
-3. Seleziona corridori da richiedere (loro)
-4. Opzionale: aggiungi crediti da offrire o richiedere
-5. Clicca **Proponi Scambio**
-
-**Gestire scambi ricevuti:**
-- **Accetta**: i corridori e crediti vengono scambiati
-- **Rifiuta**: puoi aggiungere una motivazione
-
-**Storico:**
-- URL: http://localhost:8000/market/history
-
-### 4.6 Svincolo Corridori
-Dalla Dashboard:
-1. Clicca **Svincola** accanto al corridore
-2. Conferma
-3. Recuperi una percentuale del valore (default: 50%)
-
-### 4.7 Gare
-- URL: http://localhost:8000/races
-
-**Inserire formazione:**
-1. Clicca su una gara con stato "Formazioni Aperte"
-2. Seleziona i corridori (max indicato)
-3. Clicca **Salva Formazione**
-
-**Vedere risultati:**
-- Clicca su una gara completata
-- Vedi classifica e crediti guadagnati
-
-### 4.8 Classifica Generale
-- URL: http://localhost:8000/leaderboard
-- Classifica squadre per crediti totali
-- Clicca su una squadra per vedere il dettaglio gare
-
-### 4.9 Statistiche
-- URL: http://localhost:8000/statistics
-- Rosa completa con valori
-- Scambi effettuati
-- Crediti guadagnati/spesi
-- Posizione in classifica
-
----
-
-## 5. Workflow Tipico di una Stagione
-
-### Fase 1: Setup Iniziale (Admin)
-1. Configura le impostazioni di gioco
-2. Crea/importa le categorie corridori
-3. Importa i corridori da CSV
-4. Crea l'asta iniziale (tipo `initial`)
-
-### Fase 2: Asta Iniziale (Giocatori)
-1. I giocatori si registrano e creano le squadre
-2. Quando l'asta si apre, acquistano i corridori
-3. Contratti di 2 anni assegnati automaticamente
-
-### Fase 3: Stagione (Admin + Giocatori)
-1. **Admin:** Crea le gare
-2. **Admin:** Apre le formazioni (status `lineup_open`)
-3. **Giocatori:** Inseriscono le formazioni
-4. **Giocatori:** Propongono/accettano scambi
-5. **Admin:** Inserisce risultati gara
-6. **Admin:** Se serve, apre asta riparazione
-
-### Fase 4: Fine Stagione (Admin)
-1. Vai a **League Management**
-2. Clicca **Fine Stagione Completa**
-   - Decrementa contratti (-1 anno)
-   - Svincola corridori a contratto scaduto
-   - Applica svalutazione (default -20%)
-   - Deduci stipendi dai budget
-
-### Fase 5: Nuova Stagione
-1. Aggiorna valori corridori se necessario
-2. Crea nuova asta iniziale per nuovi acquisti
-3. Ripeti da Fase 2
-
----
-
-## 6. Formato File CSV
-
-### 6.1 Import Corridori
-
-**Formato (una riga per corridore):**
-```csv
-name;category;initial_value;real_team
-Tadej Pogacar;GC;120;UAE Team Emirates
-Jonas Vingegaard;GC;115;Jumbo-Visma
-Mathieu van der Poel;Puncher;100;Alpecin-Deceuninck
-```
-
-**Colonne:**
-| Colonna | Obbligatoria | Descrizione |
-|---------|--------------|-------------|
-| name | Sì | Nome corridore |
-| category | Sì | Nome categoria (deve esistere) |
-| initial_value | Sì | Valore in fantamilioni |
-| real_team | No | Squadra reale |
-
-**Note:**
-- Separatore: `;` (punto e virgola) o `,` (virgola) — rilevato automaticamente
-- Prima riga: intestazioni
-- Encoding: UTF-8
-
-### 6.2 Import Risultati Gara
-
-**Formato:**
-```csv
-rider_name;position;credits_earned
-Tadej Pogacar;1;100
-Jonas Vingegaard;2;80
-Primoz Roglic;3;60
-```
-
----
-
-## 7. Impostazioni di Gioco
-
-Accesso: **Admin → Settings**
-
-### Rosa e Contratti
-| Chiave | Default | Descrizione |
-|--------|---------|-------------|
-| team_size | 45 | Max corridori per squadra |
-| contract_duration_initial | 2 | Anni contratto asta iniziale |
-| contract_duration_repair | 1.5 | Anni contratto asta riparazione |
-
-### Limiti per Categoria
-| Chiave | Default | Descrizione |
-|--------|---------|-------------|
-| max_gc | 8 | Max corridori GC |
-| max_puncher | 8 | Max Puncher |
-| max_pave | 5 | Max Pavé |
-| max_velocisti | 7 | Max Velocisti |
-| max_cronomen | 3 | Max Cronomen |
-| max_gregari | 6 | Max Gregari |
-| max_next_gen | 8 | Max Next Gen |
-
-### Budget
-| Chiave | Default | Descrizione |
-|--------|---------|-------------|
-| initial_budget | 700 | Budget iniziale (milioni) |
-
-### Svincoli
-| Chiave | Default | Descrizione |
-|--------|---------|-------------|
-| release_recovery_percentage_pre_season | 100 | % recupero pre-stagione |
-| release_recovery_percentage_mid_season | 50 | % recupero durante stagione |
-
-### Fine Stagione
-| Chiave | Default | Descrizione |
-|--------|---------|-------------|
-| annual_devaluation_percentage | 20 | % svalutazione annuale |
-| salary_percentage | 20 | % valore per calcolo stipendio |
-| min_salary_amount | 1 | Stipendio minimo garantito |
-
----
-
-## 8. Risoluzione Problemi
-
-### "Vite manifest not found"
+### Portare online
 ```bash
-npm install
-npm run build
+git checkout main
+git merge claude/analyze-export-game-6HSqK
+git push origin main
 ```
+Laravel Cloud rideploya ed esegue le migration da solo. Quando una modifica aggiunge dati di base (categorie, impostazioni, regole crediti), lancia anche `db:seed --force` dalla scheda **Commands** di Laravel Cloud: è sicuro rieseguirlo.
 
-### "SQLSTATE: no such table"
-```bash
-php artisan migrate
-```
+---
 
-### "No such column: real_team"
-```bash
-php artisan migrate
-```
+## 9. Risoluzione problemi
 
-### Pagina bianca o errore 500
-```bash
-php artisan config:clear
-php artisan cache:clear
-php artisan view:clear
-```
+| Problema | Soluzione |
+|----------|-----------|
+| "Vite manifest not found" | `npm install && npm run build` |
+| "no such table" o "no such column" | `php artisan migrate` |
+| Regole crediti vuote, crediti sempre 0 | Regole crediti → "Ripristina tabelle predefinite", oppure `php artisan db:seed` |
+| L'import da link PCS viene bloccato | Usa "Incolla testo" |
+| Pagina bianca o errore 500 | `php artisan config:clear && php artisan cache:clear && php artisan view:clear` |
 
-### Dimenticato password admin
-```bash
-php artisan tinker
-```
-Poi:
-```php
-User::where('email', 'admin@test.com')->update(['password' => Hash::make('nuovapassword')]);
-```
+### Password admin dimenticata
+- **Online:** cambia `ADMIN_PASSWORD` nelle variabili d'ambiente su Laravel Cloud, poi in Commands:
+  `tinker --execute="App\Models\User::where('email', config('app.admin_email'))->update(['password' => bcrypt(config('app.admin_password'))]);"`
+- **In locale:** `php artisan tinker`, poi
+  `User::where('email', 'admin@test.com')->update(['password' => Hash::make('nuovapassword')]);`
 
-### Reset completo database
+### Ripartire da zero in locale
 ```bash
 rm database/database.sqlite
 touch database/database.sqlite
 php artisan migrate
 php artisan db:seed
 ```
-
----
-
-## Contatti e Supporto
-
-Per bug o richieste: https://github.com/iagianmaria-prog/fantaciclismo/issues
