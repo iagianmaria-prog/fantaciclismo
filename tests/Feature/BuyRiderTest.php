@@ -17,6 +17,7 @@ class BuyRiderTest extends TestCase
     private User $user;
     private PlayerTeam $team;
     private RiderCategory $category;
+    private Auction $auction;
 
     protected function setUp(): void
     {
@@ -29,6 +30,13 @@ class BuyRiderTest extends TestCase
             'balance' => 100,
         ]);
         $this->category = RiderCategory::create(['name' => 'GC']);
+        $this->auction = Auction::create([
+            'name' => 'Asta Iniziale',
+            'type' => 'initial',
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addHour(),
+            'status' => 'open',
+        ]);
     }
 
     private function makeFreeRider(int $value = 50): Rider
@@ -116,15 +124,18 @@ class BuyRiderTest extends TestCase
         $this->assertNull($rider->fresh()->player_team_id);
     }
 
+    public function test_initial_auction_assigns_initial_contract_duration(): void
+    {
+        $rider = $this->makeFreeRider(50);
+
+        $this->actingAs($this->user)->post(route('auction.buy', $rider));
+
+        $this->assertEquals(2, $rider->fresh()->contract_years);
+    }
+
     public function test_repair_auction_assigns_repair_contract_duration(): void
     {
-        Auction::create([
-            'name' => 'Asta Riparazione',
-            'type' => 'repair',
-            'starts_at' => now()->subHour(),
-            'ends_at' => now()->addHour(),
-            'status' => 'open',
-        ]);
+        $this->auction->update(['type' => 'repair']);
 
         $rider = $this->makeFreeRider(50);
 
@@ -132,6 +143,66 @@ class BuyRiderTest extends TestCase
 
         // Default contract_duration_repair = 1.5 → cast (int) = 1
         $this->assertEquals(1, $rider->fresh()->contract_years);
+    }
+
+    public function test_cannot_buy_when_no_auction_exists(): void
+    {
+        $this->auction->delete();
+        $rider = $this->makeFreeRider(50);
+
+        $response = $this->actingAs($this->user)
+            ->post(route('auction.buy', $rider));
+
+        $response->assertSessionHas('error');
+        $this->assertNull($rider->fresh()->player_team_id);
+        $this->assertEquals(100, $this->team->fresh()->balance);
+    }
+
+    public function test_cannot_buy_after_auction_end_time(): void
+    {
+        $this->auction->update(['ends_at' => now()->subMinute()]);
+        $rider = $this->makeFreeRider(50);
+
+        $response = $this->actingAs($this->user)
+            ->post(route('auction.buy', $rider));
+
+        $response->assertSessionHas('error');
+        $this->assertNull($rider->fresh()->player_team_id);
+        $this->assertSame('closed', $this->auction->fresh()->status);
+    }
+
+    public function test_cannot_buy_before_scheduled_auction_starts(): void
+    {
+        $this->auction->update([
+            'status' => 'scheduled',
+            'starts_at' => now()->addHour(),
+            'ends_at' => now()->addHours(2),
+        ]);
+        $rider = $this->makeFreeRider(50);
+
+        $this->actingAs($this->user)->post(route('auction.buy', $rider))
+            ->assertSessionHas('error');
+
+        $this->assertNull($rider->fresh()->player_team_id);
+    }
+
+    public function test_auction_page_hides_buy_button_when_auction_is_closed(): void
+    {
+        $this->withoutVite();
+        $rider = $this->makeFreeRider(50);
+
+        $this->actingAs($this->user)->get(route('auction.show'))
+            ->assertOk()
+            ->assertSee(route('auction.buy', $rider))
+            ->assertDontSee('Asta chiusa');
+
+        $this->auction->update(['ends_at' => now()->subMinute()]);
+
+        $this->actingAs($this->user)->get(route('auction.show'))
+            ->assertOk()
+            ->assertSee($rider->name)
+            ->assertSee('Asta chiusa')
+            ->assertDontSee(route('auction.buy', $rider));
     }
 
     public function test_user_without_team_is_redirected(): void

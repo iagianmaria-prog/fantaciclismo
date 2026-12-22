@@ -105,10 +105,14 @@
                                             @endif
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                            <form method="POST" action="{{ route('auction.buy', $rider) }}">
-                                                @csrf
-                                                <x-primary-button>Acquista</x-primary-button>
-                                            </form>
+                                            @if($activeAuction)
+                                                <form method="POST" action="{{ route('auction.buy', $rider) }}">
+                                                    @csrf
+                                                    <x-primary-button>Acquista</x-primary-button>
+                                                </form>
+                                            @else
+                                                <span class="text-xs text-gray-400">Asta chiusa</span>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty

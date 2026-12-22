@@ -80,6 +80,11 @@ class PlayerTeamController extends Controller
             return redirect()->route('player-team.create')->with('error', 'Devi prima creare una squadra.');
         }
 
+        $activeAuction = Auction::active();
+        if (!$activeAuction) {
+            return back()->with('error', 'Nessuna asta aperta: puoi acquistare corridori solo durante un\'asta.');
+        }
+
         DB::beginTransaction();
         try {
             // Lock pessimistico: impedisce a due richieste parallele di acquistare lo stesso corridore
@@ -113,9 +118,7 @@ class PlayerTeamController extends Controller
             $team->balance -= $purchasePrice;
             $team->save();
 
-            // Determina tipo di asta attiva e durata contratto
-            $activeAuction = Auction::active();
-            $auctionType = $activeAuction ? $activeAuction->type : 'initial';
+            $auctionType = $activeAuction->type;
 
             if ($auctionType === 'repair') {
                 $contractYears = (int) SettingManager::get('contract_duration_repair', 1);
