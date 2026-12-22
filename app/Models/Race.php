@@ -17,13 +17,31 @@ class Race extends Model
         'status',
         'description',
         'credits_distributed_at',
+        'importance',
     ];
 
     protected $casts = [
         'date' => 'date',
         'lineup_deadline' => 'datetime',
         'credits_distributed_at' => 'datetime',
+        'importance' => 'float',
     ];
+
+    public const IMPORTANCE_PRESETS = [
+        '1.5' => 'Monumento (×1,5)',
+        '1' => 'Classica WorldTour (×1)',
+        '0.5' => 'Gara minore (×0,5)',
+    ];
+
+    /**
+     * Crediti per una posizione: tabella del tipo di gara × coefficiente di importanza.
+     */
+    public function creditsForPosition(int $position): int
+    {
+        $base = RaceResult::calculateCredits($this->type, $position);
+
+        return (int) round($base * ($this->importance ?? 1));
+    }
 
     // Relazioni
     public function lineups(): HasMany

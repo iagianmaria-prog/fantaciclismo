@@ -42,7 +42,7 @@
                 Import da ProCyclingStats
             </x-slot>
             <x-slot name="description">
-                I crediti sono calcolati in automatico dalla posizione e dal tipo di gara ({{ $this->record->type_label }}).
+                I crediti sono calcolati in automatico: tabella "{{ $this->record->type_label }}" × importanza {{ rtrim(rtrim(number_format($this->record->importance, 2, ',', ''), '0'), ',') }}.
             </x-slot>
 
             @if (empty($preview))

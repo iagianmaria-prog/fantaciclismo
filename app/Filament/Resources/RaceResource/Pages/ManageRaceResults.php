@@ -252,7 +252,7 @@ class ManageRaceResults extends Page implements HasTable
         }
 
         $this->preview = array_map(fn (array $row) => $row + [
-            'credits' => RaceResult::calculateCredits($this->record->type, $row['position']),
+            'credits' => $this->record->creditsForPosition($row['position']),
         ], $importer->matchRiders($rows));
     }
 

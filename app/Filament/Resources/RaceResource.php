@@ -44,6 +44,18 @@ class RaceResource extends Resource
                     ])
                     ->required(),
 
+                Forms\Components\TextInput::make('importance')
+                    ->label('Importanza (moltiplicatore crediti)')
+                    ->numeric()
+                    ->prefix('×')
+                    ->step(0.1)
+                    ->minValue(0.1)
+                    ->maxValue(5)
+                    ->default(1)
+                    ->datalist(array_keys(Race::IMPORTANCE_PRESETS))
+                    ->helperText('Monumento ×1,5 · Classica WorldTour ×1 · Gara minore ×0,5. Valore libero: i crediti della tabella vengono moltiplicati per questo numero.')
+                    ->required(),
+
                 Forms\Components\TextInput::make('lineup_size')
                     ->label('Corridori schierabili')
                     ->numeric()
@@ -93,6 +105,11 @@ class RaceResource extends Resource
                         'cronometro' => 'Cronometro',
                         default => $state,
                     }),
+
+                Tables\Columns\TextColumn::make('importance')
+                    ->label('Importanza')
+                    ->formatStateUsing(fn ($state): string => '×' . rtrim(rtrim(number_format((float) $state, 2, ',', ''), '0'), ','))
+                    ->sortable(),
 
                 Tables\Columns\TextColumn::make('lineup_size')
                     ->label('Corridori'),
