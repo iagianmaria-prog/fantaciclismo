@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('races', function (Blueprint $table) {
-            // Moltiplicatore dei crediti della tabella base: 1.5 monumento, 1 WorldTour, 0.5 gara minore
+            // Moltiplicatore dei crediti della tabella base, da 1 a 3
             $table->decimal('importance', 4, 2)->default(1);
         });
     }

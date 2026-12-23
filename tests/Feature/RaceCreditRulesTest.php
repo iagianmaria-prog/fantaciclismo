@@ -51,10 +51,11 @@ class RaceCreditRulesTest extends TestCase
 
     public function test_importance_multiplies_the_base_table(): void
     {
+        $this->assertSame(200, $this->makeRace('classica', 2)->creditsForPosition(1));
         $this->assertSame(150, $this->makeRace('classica', 1.5)->creditsForPosition(1));
         $this->assertSame(100, $this->makeRace('classica', 1)->creditsForPosition(1));
-        $this->assertSame(35, $this->makeRace('classica', 0.5)->creditsForPosition(3));
-        $this->assertSame(0, $this->makeRace('classica', 1.5)->creditsForPosition(99));
+        $this->assertSame(105, $this->makeRace('classica', 1.5)->creditsForPosition(3));
+        $this->assertSame(0, $this->makeRace('classica', 2)->creditsForPosition(99));
     }
 
     public function test_new_races_default_to_importance_one(): void
@@ -106,6 +107,40 @@ class RaceCreditRulesTest extends TestCase
             ->test(ListRaces::class)
             ->assertCanSeeTableRecords([$race])
             ->assertSee('×1,5');
+    }
+
+    public function test_race_form_rejects_importance_outside_one_to_three(): void
+    {
+        foreach ([0.5, 3.5] as $importance) {
+            Livewire::actingAs($this->admin)
+                ->test(CreateRace::class)
+                ->fillForm([
+                    'name' => "Gara {$importance}",
+                    'date' => now()->toDateString(),
+                    'type' => 'classica',
+                    'importance' => $importance,
+                    'lineup_size' => 9,
+                    'status' => 'upcoming',
+                ])
+                ->call('create')
+                ->assertHasFormErrors(['importance']);
+        }
+
+        $this->assertSame(0, Race::count());
+    }
+
+    public function test_out_of_range_importance_is_clamped_by_migration(): void
+    {
+        $low = $this->makeRace('classica', 0.5);
+        $high = $this->makeRace('classica', 4);
+        $ok = $this->makeRace('classica', 2);
+
+        $migration = require database_path('migrations/2026_12_23_000000_clamp_race_importance_to_range.php');
+        $migration->up();
+
+        $this->assertSame(1.0, $low->fresh()->importance);
+        $this->assertSame(3.0, $high->fresh()->importance);
+        $this->assertSame(2.0, $ok->fresh()->importance);
     }
 
     public function test_admin_can_list_and_edit_rules(): void

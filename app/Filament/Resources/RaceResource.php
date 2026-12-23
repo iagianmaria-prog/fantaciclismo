@@ -49,11 +49,11 @@ class RaceResource extends Resource
                     ->numeric()
                     ->prefix('×')
                     ->step(0.1)
-                    ->minValue(0.1)
-                    ->maxValue(5)
+                    ->minValue(Race::IMPORTANCE_MIN)
+                    ->maxValue(Race::IMPORTANCE_MAX)
                     ->default(1)
                     ->datalist(array_keys(Race::IMPORTANCE_PRESETS))
-                    ->helperText('Monumento ×1,5 · Classica WorldTour ×1 · Gara minore ×0,5. Valore libero: i crediti della tabella vengono moltiplicati per questo numero.')
+                    ->helperText('Gara minore ×1 · Classica WorldTour ×1,5 · Monumento ×2. Valore libero da 1 a 3: i crediti della tabella vengono moltiplicati per questo numero.')
                     ->required(),
 
                 Forms\Components\TextInput::make('lineup_size')
