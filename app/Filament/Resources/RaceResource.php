@@ -5,6 +5,8 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\RaceResource\Pages;
 use App\Models\Race;
 use App\Models\StageRace;
+use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Collection;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -175,6 +177,24 @@ class RaceResource extends Resource
                     ->url(fn (Race $record): string => RaceResource::getUrl('results', ['record' => $record])),
             ])
             ->bulkActions([
+                Tables\Actions\BulkAction::make('openLineups')
+                    ->label('Apri formazioni')
+                    ->icon('heroicon-o-lock-open')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalDescription('Le gare selezionate "In arrivo" passano a "Formazioni aperte". Le tappe delle corse a tappe e le gare già avviate o concluse restano come sono.')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(function (Collection $records): void {
+                        $toOpen = $records->filter(fn (Race $race) => $race->stage_race_id === null && $race->status === 'upcoming');
+                        Race::whereIn('id', $toOpen->pluck('id'))->update(['status' => 'lineup_open']);
+
+                        $skipped = $records->count() - $toOpen->count();
+                        Notification::make()
+                            ->title("Formazioni aperte per {$toOpen->count()} gare")
+                            ->body($skipped ? "{$skipped} gare saltate: non erano \"In arrivo\" oppure fanno parte di una corsa a tappe." : null)
+                            ->success()
+                            ->send();
+                    }),
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),

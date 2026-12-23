@@ -75,6 +75,10 @@ Crea, modifica ed elimina gli account.
 Imposti data e ora di inizio e fine: l'asta **si apre e si chiude da sola** (programmata → aperta → chiusa).
 
 ### 2.6 Gare
+**Creare le gare:** una alla volta con "Nuovo", oppure tutto il calendario insieme con **"Importa gare da CSV"** (formato nella sezione 6.3, con anteprima prima di salvare).
+
+**Aprire le formazioni di più gare insieme:** nell'elenco seleziona le gare con le caselle a sinistra e scegli **"Apri formazioni"**. Passano a "Formazioni aperte" solo le gare "In arrivo"; le tappe delle corse a tappe restano escluse.
+
 **Scheda gara:**
 | Campo | Note |
 |-------|------|
@@ -270,6 +274,25 @@ Pogacar Tadej;1;100
 Vingegaard Jonas;2;80
 ```
 Con il CSV i crediti sono quelli scritti nel file: tabelle e importanza non vengono applicate. Per il calcolo automatico usa l'import da ProCyclingStats.
+
+### 6.3 Calendario gare (Gare → "Importa gare da CSV")
+Separatore punto e virgola (o virgola), prima riga con le intestazioni:
+```csv
+Nome;Data;Tipo;Importanza;Corridori;Scadenza
+Milano-Sanremo 2027;2027-03-20;classica;1.5;9;2027-03-20 10:00
+Strade Bianche 2027;06/03/2027;classica;1;9;06/03/2027 10:00
+Gran Premio minore 2027;2027-04-12;classica;0.5;6;2027-04-12 09:00
+```
+| Colonna | Obbligatoria | Note |
+|---------|--------------|------|
+| Nome | Sì | Una gara con lo stesso nome già presente viene saltata: reimportare il file non crea doppioni |
+| Data | Sì | AAAA-MM-GG oppure GG/MM/AAAA |
+| Tipo | Sì | classica, tappa o cronometro |
+| Importanza | No | Da 0,5 a 3 (punto o virgola); se manca vale 1 |
+| Corridori | No | Corridori schierabili; se manca 9 |
+| Scadenza | No | Chiusura formazioni, AAAA-MM-GG HH:MM oppure GG/MM/AAAA HH:MM; se manca, il giorno della gara alle 10:00 |
+
+Prima di creare le gare compare un'anteprima: le righe con errori vengono indicate e non create, le altre sì. Le gare nascono "In arrivo". Le corse a tappe non si importano da qui: si creano in "Corse a tappe" con "Genera tappe".
 
 ---
 
