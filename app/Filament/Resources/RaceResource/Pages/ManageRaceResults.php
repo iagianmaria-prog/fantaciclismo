@@ -7,6 +7,7 @@ use App\Models\Race;
 use App\Models\RaceResult;
 use App\Models\Rider;
 use App\Models\RaceCreditRule;
+use App\Models\RaceBonus;
 use App\Models\RaceLineup;
 use App\Services\ProCyclingStatsImporter;
 use Filament\Forms;
@@ -42,9 +43,16 @@ class ManageRaceResults extends Page implements HasTable
     /** @var array<int, array{position: int, name: string, rider_id: ?int, rider_name: ?string, credits: int}> */
     public array $preview = [];
 
+    /** Testo incollato per ogni classifica bonus (corse a tappe) */
+    public array $bonusTexts = [];
+
+    /** @var array<int, array{classification: string, position: int, name: string, rider_id: ?int, rider_name: ?string, credits: int}> */
+    public array $bonusPreview = [];
+
     public function mount(int | string $record): void
     {
         $this->record = $this->resolveRecord($record);
+        $this->pcsUrl = $this->record->pcsResultsUrl() ?? '';
     }
 
     public function getTitle(): string
@@ -288,8 +296,127 @@ class ManageRaceResults extends Page implements HasTable
     public function cancelPreview(): void
     {
         $this->preview = [];
-        $this->pcsUrl = '';
+        $this->pcsUrl = $this->record->pcsResultsUrl() ?? '';
         $this->pcsText = '';
+    }
+
+    /**
+     * Bonus classifica: legge da ProCyclingStats ogni classifica premiata
+     * (leader dopo la tappa, oppure podio nelle classifiche finali).
+     */
+    public function loadBonusesFromPcs(ProCyclingStatsImporter $importer): void
+    {
+        $stageRace = $this->record->stageRace;
+        if (!$stageRace?->pcs_slug) {
+            Notification::make()
+                ->title('Manca il percorso ProCyclingStats')
+                ->body('Impostalo nella corsa a tappe, oppure usa "Incolla testo".')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $rowsByClassification = [];
+        $failed = [];
+
+        foreach ($this->record->bonusClassifications() as $classification => $limit) {
+            $url = $stageRace->pcsUrl($this->record->stage_number, $classification);
+
+            try {
+                $rowsByClassification[$classification] = $importer->parseHtml($importer->fetch($url));
+            } catch (RuntimeException $e) {
+                $failed[] = RaceBonus::CLASSIFICATIONS[$classification] . ': ' . $e->getMessage();
+            }
+        }
+
+        $this->buildBonusPreview($importer, $rowsByClassification);
+
+        if ($failed) {
+            Notification::make()
+                ->title('Alcune classifiche non sono state lette')
+                ->body(implode("\n", $failed) . "\nPer queste usa \"Incolla testo\".")
+                ->warning()
+                ->persistent()
+                ->send();
+        }
+    }
+
+    public function loadBonusesFromText(ProCyclingStatsImporter $importer): void
+    {
+        $rowsByClassification = [];
+
+        foreach (array_keys($this->record->bonusClassifications()) as $classification) {
+            $text = trim($this->bonusTexts[$classification] ?? '');
+            if ($text !== '') {
+                $rowsByClassification[$classification] = $importer->parseText($text);
+            }
+        }
+
+        $this->buildBonusPreview($importer, $rowsByClassification);
+    }
+
+    /**
+     * @param  array<string, array<int, array{position: int, name: string}>>  $rowsByClassification
+     */
+    private function buildBonusPreview(ProCyclingStatsImporter $importer, array $rowsByClassification): void
+    {
+        $limits = $this->record->bonusClassifications();
+        $preview = [];
+
+        foreach ($rowsByClassification as $classification => $rows) {
+            $top = array_values(array_filter($rows, fn ($row) => $row['position'] <= $limits[$classification]));
+
+            foreach ($importer->matchRiders($top) as $row) {
+                $preview[] = $row + [
+                    'classification' => $classification,
+                    'credits' => $this->record->bonusCreditsFor($classification, $row['position']),
+                ];
+            }
+        }
+
+        $this->bonusPreview = $preview;
+
+        if (empty($preview)) {
+            Notification::make()
+                ->title('Nessuna classifica trovata')
+                ->body('Controlla i link o il testo incollato.')
+                ->warning()
+                ->send();
+        }
+    }
+
+    public function confirmBonuses(): void
+    {
+        $classifications = array_unique(array_column($this->bonusPreview, 'classification'));
+        $matched = array_filter($this->bonusPreview, fn ($row) => $row['rider_id'] !== null);
+
+        // Sostituisce i bonus delle classifiche presenti nell'anteprima, anche se nessun corridore è della lega
+        DB::transaction(function () use ($classifications, $matched) {
+            $this->record->bonuses()->whereIn('classification', $classifications)->delete();
+
+            foreach ($matched as $row) {
+                $this->record->bonuses()->create([
+                    'rider_id' => $row['rider_id'],
+                    'classification' => $row['classification'],
+                    'position' => $row['position'],
+                    'credits' => $row['credits'],
+                ]);
+            }
+        });
+
+        Notification::make()
+            ->title('Classifiche salvate')
+            ->body(count($matched) . ' bonus assegnati a corridori della lega.')
+            ->success()
+            ->send();
+
+        $this->cancelBonuses();
+    }
+
+    public function cancelBonuses(): void
+    {
+        $this->bonusPreview = [];
+        $this->bonusTexts = [];
     }
 
     public function distributeCredits(): void

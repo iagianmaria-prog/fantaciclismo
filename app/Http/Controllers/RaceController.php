@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Race;
 use App\Models\RaceLineup;
 use App\Models\RaceResult;
+use App\Models\StageRace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,19 +17,26 @@ class RaceController extends Controller
     {
         $team = Auth::user()->playerTeam;
 
-        $upcomingRaces = Race::where('status', 'lineup_open')
-                             ->orWhere('status', 'upcoming')
+        // Le tappe delle corse a tappe si vedono dentro la loro corsa, non qui una per una
+        $upcomingRaces = Race::whereNull('stage_race_id')
+                             ->whereIn('status', ['lineup_open', 'upcoming'])
                              ->orderBy('date')
                              ->get();
 
-        $completedRaces = Race::where('status', 'completed')
+        $completedRaces = Race::whereNull('stage_race_id')
+                              ->where('status', 'completed')
                               ->orderBy('date', 'desc')
                               ->take(10)
                               ->get();
 
+        $stageRaces = StageRace::whereHas('races')
+                               ->orderBy('start_date', 'desc')
+                               ->get();
+
         return view('races.index', [
             'upcomingRaces' => $upcomingRaces,
             'completedRaces' => $completedRaces,
+            'stageRaces' => $stageRaces,
             'team' => $team,
         ]);
     }
@@ -44,6 +52,12 @@ class RaceController extends Controller
                         ->orderBy('position')
                         ->get();
 
+        $bonuses = $race->bonuses()
+                        ->with('rider')
+                        ->orderBy('classification')
+                        ->orderBy('position')
+                        ->get();
+
         // Calcola crediti guadagnati dalla squadra
         $teamCredits = 0;
         if ($lineup && $race->hasResults()) {
@@ -55,6 +69,7 @@ class RaceController extends Controller
             'team' => $team,
             'lineup' => $lineup,
             'results' => $results,
+            'bonuses' => $bonuses,
             'teamCredits' => $teamCredits,
         ]);
     }
@@ -62,6 +77,10 @@ class RaceController extends Controller
     // Form per schierare la formazione
     public function lineup(Race $race)
     {
+        if ($race->stage_race_id) {
+            return redirect()->route('stage-races.lineup', $race->stage_race_id);
+        }
+
         $team = Auth::user()->playerTeam;
 
         if (!$race->canSubmitLineup()) {
@@ -86,6 +105,11 @@ class RaceController extends Controller
     // Salva la formazione
     public function saveLineup(Request $request, Race $race)
     {
+        if ($race->stage_race_id) {
+            return redirect()->route('stage-races.show', $race->stage_race_id)
+                           ->with('error', 'Nelle corse a tappe la formazione si schiera sulla corsa, non sulla singola tappa.');
+        }
+
         $team = Auth::user()->playerTeam;
 
         if (!$race->canSubmitLineup()) {

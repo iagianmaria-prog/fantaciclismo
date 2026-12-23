@@ -51,11 +51,19 @@ class RaceLineup extends Model
         return $this->riders()->where('rider_id', $rider->id)->exists();
     }
 
-    // Calcola crediti totali guadagnati dalla formazione (una sola query aggregata)
+    // Crediti totali della formazione: risultati in gara più bonus classifica (corse a tappe)
     public function calculateCreditsEarned(): int
     {
-        return (int) RaceResult::where('race_id', $this->race_id)
-            ->whereIn('rider_id', $this->riders()->select('riders.id'))
+        $riderIds = $this->riders()->select('riders.id');
+
+        $results = RaceResult::where('race_id', $this->race_id)
+            ->whereIn('rider_id', $riderIds)
             ->sum('credits_earned');
+
+        $bonuses = RaceBonus::where('race_id', $this->race_id)
+            ->whereIn('rider_id', $riderIds)
+            ->sum('credits');
+
+        return (int) ($results + $bonuses);
     }
 }

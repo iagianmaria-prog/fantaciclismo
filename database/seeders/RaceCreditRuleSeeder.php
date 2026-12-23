@@ -91,5 +91,35 @@ class RaceCreditRuleSeeder extends Seeder
                 ['credits' => $credits]
             );
         }
+
+        // Corse a tappe: classifica generale finale (il vincitore è il vincitore della corsa)
+        $generaleCredits = [
+            1 => 200, 2 => 160, 3 => 140, 4 => 120, 5 => 110,
+            6 => 100, 7 => 90, 8 => 80, 9 => 70, 10 => 60,
+            11 => 55, 12 => 50, 13 => 45, 14 => 40, 15 => 35,
+            16 => 30, 17 => 25, 18 => 20, 19 => 16, 20 => 12,
+        ];
+
+        $tables = [
+            'generale' => $generaleCredits,
+            // Podio delle classifiche finali a punti, scalatori e giovani
+            'finale_punti' => [1 => 60, 2 => 40, 3 => 25],
+            'finale_scalatori' => [1 => 60, 2 => 40, 3 => 25],
+            'finale_giovani' => [1 => 60, 2 => 40, 3 => 25],
+            // Leader delle classifiche dopo ogni tappa
+            'leader_generale' => [1 => 5],
+            'leader_punti' => [1 => 3],
+            'leader_scalatori' => [1 => 3],
+            'leader_giovani' => [1 => 3],
+        ];
+
+        foreach ($tables as $raceType => $rows) {
+            foreach ($rows as $position => $credits) {
+                RaceCreditRule::updateOrCreate(
+                    ['race_type' => $raceType, 'position' => $position],
+                    ['credits' => $credits]
+                );
+            }
+        }
     }
 }

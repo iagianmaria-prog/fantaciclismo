@@ -11,6 +11,7 @@ use App\Services\SettingManager;
 use App\Models\Trade;
 use App\Models\Auction;
 use App\Models\Race;
+use App\Models\RaceBonus;
 use App\Models\RaceLineup;
 use App\Models\RaceResult;
 use Exception;
@@ -542,14 +543,26 @@ class PlayerTeamController extends Controller
             ->select('race_lineup_rider.race_lineup_id', DB::raw('SUM(race_results.credits_earned) as credits'))
             ->pluck('credits', 'race_lineup_id');
 
+        // Bonus classifica delle corse a tappe, con la stessa aggregazione
+        $bonusesByLineup = DB::table('race_lineup_rider')
+            ->join('race_lineups', 'race_lineups.id', '=', 'race_lineup_rider.race_lineup_id')
+            ->join('race_bonuses', function ($join) {
+                $join->on('race_bonuses.race_id', '=', 'race_lineups.race_id')
+                     ->on('race_bonuses.rider_id', '=', 'race_lineup_rider.rider_id');
+            })
+            ->groupBy('race_lineup_rider.race_lineup_id')
+            ->select('race_lineup_rider.race_lineup_id', DB::raw('SUM(race_bonuses.credits) as credits'))
+            ->pluck('credits', 'race_lineup_id');
+
         $teams = PlayerTeam::with('user')->withCount('riders')->get()
-            ->map(function ($team) use ($lineups, $creditsByLineup) {
+            ->map(function ($team) use ($lineups, $creditsByLineup, $bonusesByLineup) {
                 $teamLineups = $lineups->get($team->id, collect());
 
                 $raceDetails = [];
                 $totalCredits = 0;
                 foreach ($teamLineups as $lineup) {
-                    $raceCredits = (int) ($creditsByLineup[$lineup->id] ?? 0);
+                    $raceCredits = (int) ($creditsByLineup[$lineup->id] ?? 0)
+                        + (int) ($bonusesByLineup[$lineup->id] ?? 0);
                     $totalCredits += $raceCredits;
 
                     $raceDetails[] = [
@@ -615,13 +628,27 @@ class PlayerTeamController extends Controller
                         $riderResults[] = [
                             'rider' => $rider,
                             'position' => $result->position,
+                            'label' => null,
                             'credits' => $result->credits_earned,
                         ];
                     }
                 }
 
-                // Ordina per posizione
-                usort($riderResults, fn($a, $b) => $a['position'] - $b['position']);
+                // Bonus classifica (corse a tappe): leader dopo la tappa o podio finale
+                $bonuses = RaceBonus::where('race_id', $lineup->race_id)
+                    ->whereIn('rider_id', $lineup->riders->pluck('id'))
+                    ->get();
+                foreach ($bonuses as $bonus) {
+                    $riderResults[] = [
+                        'rider' => $lineup->riders->firstWhere('id', $bonus->rider_id),
+                        'position' => null,
+                        'label' => $bonus->classification_label . ($bonus->position > 1 ? " ({$bonus->position}°)" : ''),
+                        'credits' => $bonus->credits,
+                    ];
+                }
+
+                // Prima i piazzamenti in ordine, poi i bonus
+                usort($riderResults, fn($a, $b) => ($a['position'] ?? PHP_INT_MAX) <=> ($b['position'] ?? PHP_INT_MAX));
 
                 return [
                     'race' => $lineup->race,

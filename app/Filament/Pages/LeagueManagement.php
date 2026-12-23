@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\PlayerTeam;
 use App\Models\Race;
+use App\Models\RaceBonus;
 use App\Models\RaceLineup;
 use App\Models\RaceResult;
 use App\Models\Rider;
@@ -89,6 +90,7 @@ class LeagueManagement extends Page
         DB::table('race_lineup_rider')->delete();
         RaceLineup::query()->delete();
         RaceResult::query()->delete();
+        RaceBonus::query()->delete();
         Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
 
         Notification::make()
@@ -108,6 +110,7 @@ class LeagueManagement extends Page
             DB::table('race_lineup_rider')->delete();
             RaceLineup::query()->delete();
             RaceResult::query()->delete();
+            RaceBonus::query()->delete();
             Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
             Rider::query()->update(['player_team_id' => null]);
 
@@ -146,6 +149,7 @@ class LeagueManagement extends Page
             PlayerTeam::query()->delete();
             Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
             RaceResult::query()->delete();
+            RaceBonus::query()->delete();
 
             DB::commit();
 

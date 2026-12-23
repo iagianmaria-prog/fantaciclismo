@@ -94,6 +94,23 @@ Imposti data e ora di inizio e fine: l'asta **si apre e si chiude da sola** (pro
 3. **"Aggiungi Risultato"** per inserire o correggere a mano un singolo risultato
 4. **"Distribuisci Crediti"**: aggiunge al budget di ogni squadra i crediti dei corridori che aveva in formazione e mette la gara in "Completata". Si usa **una sola volta** per gara: dopo diventa grigio ("Crediti già distribuiti")
 
+### 2.6b Corse a tappe
+Per Tour, Giro, Vuelta e corse di una settimana.
+
+1. **Corse a tappe → Nuovo**: nome, percorso ProCyclingStats (es. `tour-de-france/2027`), numero di tappe, data della prima tappa, corridori schierabili, scadenza della formazione (prima della tappa 1), importanza
+2. **"Genera tappe"**: crea una tappa al giorno più la gara **"Classifiche finali"**
+3. Nell'elenco **Tappe** sotto la corsa: cambia in "Cronometro" le tappe a cronometro; con "Modifica" sistemi le date dopo i giorni di riposo
+4. Importanza, corridori schierabili e scadenza si cambiano solo sulla corsa e valgono per tutte le tappe
+
+**Ogni sera, nei Risultati della tappa:**
+- sezione "Import da ProCyclingStats": il link della tappa è già proposto, carica e conferma l'ordine d'arrivo
+- sezione **"Leader delle classifiche dopo la tappa"**: "Carica classifiche" legge leader di generale, punti, scalatori e giovani; conferma
+- poi **"Distribuisci Crediti"** (importa prima risultati e classifiche: dopo la distribuzione i crediti non si aggiornano più)
+
+**A fine corsa, nei Risultati di "Classifiche finali":** importa la generale finale (link già proposto), poi i podi di punti, scalatori e giovani nella sezione "Podi delle classifiche finali", poi "Distribuisci Crediti".
+
+Se una classifica non viene letta da PCS, ogni sezione ha "Incolla testo".
+
 ### 2.7 Regole crediti
 Le tabelle dei crediti per posizione, una per tipo di gara.
 - Modifica i crediti di una posizione
@@ -140,7 +157,8 @@ Budget, limiti per categoria, contratti, svalutazione, stipendi, svincoli. Elenc
 | Asta | `/auction` | Compri corridori liberi quando un'asta è aperta |
 | Mercato | `/market` | Proponi e gestisci scambi |
 | Storico scambi | `/market/history` | Scambi conclusi, rifiutati, annullati |
-| Gare | `/races` | Formazioni, risultati, classifica della gara |
+| Gare | `/races` | Formazioni, risultati, classifica della gara; le corse a tappe in una sezione a parte |
+| Corsa a tappe | `/stage-races/{id}` | Formazione unica, crediti tappa per tappa e totale |
 | Classifica | `/leaderboard` | Classifica generale e dettaglio di ogni squadra |
 | Statistiche | `/statistics` | Numeri della tua squadra |
 
@@ -183,6 +201,19 @@ Tabelle predefinite (modificabili in Regole crediti):
 Esempi: vincitore della Sanremo (classica, ×1,5) = 150. Vincitore di una classica WorldTour (×1) = 100. Terzo di una gara minore (×0,5) = 35.
 
 **Alla squadra arrivano solo i crediti dei corridori che aveva in formazione per quella gara.** Avere un corridore in rosa non basta.
+
+### Corse a tappe
+Una sola formazione per tutta la corsa, bloccata dopo la scadenza. Tutti i valori sono moltiplicati per l'importanza della corsa.
+
+| Quando | Cosa | Crediti base |
+|--------|------|--------------|
+| Ogni tappa | Ordine d'arrivo | Tabella Tappa o Cronometro |
+| Ogni tappa | Leader classifica generale | 5 |
+| Ogni tappa | Leader punti, scalatori, giovani | 3 ciascuno |
+| Fine corsa | Classifica generale finale, 1°–20° | 200, 160, 140, 120, 110, 100, 90, 80, 70, 60, 55, 50, 45, 40, 35, 30, 25, 20, 16, 12 |
+| Fine corsa | Podio punti, scalatori, giovani | 60, 40, 25 ciascuna |
+
+Esempio al Tour (×1,5): un corridore che vince una tappa in maglia gialla fa 50 × 1,5 + 5 × 1,5 = 75 + 8 = 83 crediti quel giorno.
 
 I crediti vanno nel **budget della squadra** e nella **classifica generale**. Il **valore del corridore non cambia** con i risultati: cambia solo a mano (admin) o con la svalutazione di fine stagione.
 

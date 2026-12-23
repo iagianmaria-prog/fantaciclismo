@@ -22,7 +22,7 @@ class ListRaceCreditRules extends ListRecords
                 ->icon('heroicon-o-arrow-path')
                 ->color('gray')
                 ->requiresConfirmation()
-                ->modalDescription('Le posizioni 1-20 (classica e tappa) e 1-10 (cronometro) tornano ai valori predefiniti. Le posizioni aggiunte oltre queste restano invariate.')
+                ->modalDescription('Tutte le tabelle (classica, tappa, cronometro e corse a tappe) tornano ai valori predefiniti per le posizioni standard. Le posizioni aggiunte oltre queste restano invariate.')
                 ->action(function (): void {
                     (new RaceCreditRuleSeeder())->run();
 

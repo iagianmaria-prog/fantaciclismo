@@ -28,6 +28,14 @@ class RaceCreditRuleResource extends Resource
         'classica' => 'Classica',
         'tappa' => 'Tappa',
         'cronometro' => 'Cronometro',
+        'generale' => 'Corsa a tappe: classifica generale finale',
+        'finale_punti' => 'Corsa a tappe: classifica a punti finale',
+        'finale_scalatori' => 'Corsa a tappe: classifica scalatori finale',
+        'finale_giovani' => 'Corsa a tappe: classifica giovani finale',
+        'leader_generale' => 'Corsa a tappe: leader generale dopo la tappa',
+        'leader_punti' => 'Corsa a tappe: leader a punti dopo la tappa',
+        'leader_scalatori' => 'Corsa a tappe: leader scalatori dopo la tappa',
+        'leader_giovani' => 'Corsa a tappe: leader giovani dopo la tappa',
     ];
 
     public static function form(Form $form): Form

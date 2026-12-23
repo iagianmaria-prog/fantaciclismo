@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Carbon\Carbon;
 
@@ -18,6 +19,8 @@ class Race extends Model
         'description',
         'credits_distributed_at',
         'importance',
+        'stage_race_id',
+        'stage_number',
     ];
 
     protected $casts = [
@@ -47,6 +50,53 @@ class Race extends Model
         return (int) round($base * ($this->importance ?? 1));
     }
 
+    /**
+     * Crediti di un bonus classifica. Dopo una tappa conta solo il leader (tabelle "leader_*"),
+     * nelle classifiche finali i primi tre (tabelle "finale_*"). Moltiplicati per l'importanza.
+     */
+    public function bonusCreditsFor(string $classification, int $position): int
+    {
+        $table = ($this->isStageRaceFinal() ? 'finale_' : 'leader_') . $classification;
+        $base = RaceResult::calculateCredits($table, $position);
+
+        return (int) round($base * ($this->importance ?? 1));
+    }
+
+    /**
+     * Classifiche premiate con bonus e quante posizioni contano per ciascuna.
+     * La generale finale non è un bonus: è il risultato principale della gara.
+     *
+     * @return array<string, int>
+     */
+    public function bonusClassifications(): array
+    {
+        if (!$this->stage_race_id) {
+            return [];
+        }
+
+        if ($this->isStageRaceFinal()) {
+            return ['punti' => 3, 'scalatori' => 3, 'giovani' => 3];
+        }
+
+        return ['generale' => 1, 'punti' => 1, 'scalatori' => 1, 'giovani' => 1];
+    }
+
+    public function isStage(): bool
+    {
+        return $this->stage_race_id !== null && $this->stage_number !== null;
+    }
+
+    public function isStageRaceFinal(): bool
+    {
+        return $this->stage_race_id !== null && $this->stage_number === null;
+    }
+
+    /** Link ProCyclingStats dei risultati principali (tappa o generale finale) */
+    public function pcsResultsUrl(): ?string
+    {
+        return $this->stageRace?->pcsUrl($this->stage_number);
+    }
+
     // Relazioni
     public function lineups(): HasMany
     {
@@ -56,6 +106,16 @@ class Race extends Model
     public function results(): HasMany
     {
         return $this->hasMany(RaceResult::class);
+    }
+
+    public function bonuses(): HasMany
+    {
+        return $this->hasMany(RaceBonus::class);
+    }
+
+    public function stageRace(): BelongsTo
+    {
+        return $this->belongsTo(StageRace::class);
     }
 
     // Scopes
@@ -95,6 +155,11 @@ class Race extends Model
 
     public function canSubmitLineup(): bool
     {
+        // Nelle corse a tappe la formazione si schiera una volta sola, sulla corsa
+        if ($this->stage_race_id) {
+            return false;
+        }
+
         return $this->isLineupOpen();
     }
 
@@ -125,6 +190,7 @@ class Race extends Model
             'classica' => 'Classica',
             'tappa' => 'Tappa',
             'cronometro' => 'Cronometro',
+            StageRace::FINAL_TYPE => 'Classifiche finali',
             default => $this->type,
         };
     }

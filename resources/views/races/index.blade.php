@@ -20,6 +20,53 @@
                 </div>
             @endif
 
+            {{-- Corse a tappe --}}
+            @if($stageRaces->isNotEmpty())
+                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-4">Corse a tappe</h3>
+
+                    @foreach($stageRaces as $stageRace)
+                        @php $stageLineup = $stageRace->getLineupForTeam($team); @endphp
+                        <div class="border border-gray-200 rounded-lg p-4 mb-4 {{ $stageRace->isLineupOpen() ? 'bg-green-50 border-green-300' : 'bg-gray-50' }}">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h4 class="text-lg font-semibold text-gray-900">{{ $stageRace->name }}</h4>
+                                    <p class="text-sm text-gray-600">
+                                        Dal {{ $stageRace->start_date->format('d/m/Y') }} · {{ $stageRace->stages_count }} tappe
+                                    </p>
+                                    <p class="text-xs text-gray-500 mt-1">
+                                        Una sola formazione per tutta la corsa ({{ $stageRace->lineup_size }} corridori), scadenza {{ $stageRace->lineup_deadline->format('d/m/Y H:i') }}
+                                    </p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="px-3 py-1 text-xs font-semibold rounded-full {{ $stageRace->isLineupOpen() ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800' }}">
+                                        {{ $stageRace->isLineupOpen() ? 'Formazioni aperte' : 'Formazione bloccata' }}
+                                    </span>
+                                    @if($stageLineup)
+                                        <p class="text-xs text-green-600 mt-2">
+                                            Formazione: {{ $stageLineup->riders->count() }}/{{ $stageRace->lineup_size }}
+                                        </p>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex gap-2 items-center">
+                                <a href="{{ route('stage-races.show', $stageRace) }}"
+                                   class="px-4 py-2 bg-gray-600 text-white text-sm rounded-lg hover:bg-gray-700">
+                                    Tappe e punti
+                                </a>
+                                @if($stageRace->isLineupOpen())
+                                    <a href="{{ route('stage-races.lineup', $stageRace) }}"
+                                       class="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700">
+                                        {{ $stageLineup ? 'Modifica Formazione' : 'Schiera Formazione' }}
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
             {{-- Gare con formazioni aperte --}}
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
                 <h3 class="text-lg font-medium text-gray-900 mb-4">Gare in programma</h3>

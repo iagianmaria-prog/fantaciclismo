@@ -30,6 +30,13 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <h3 class="text-lg font-medium text-gray-900 mb-4">Informazioni Gara</h3>
+                        @if($race->stageRace)
+                            <p class="mb-3 text-sm">
+                                Fa parte di
+                                <a href="{{ route('stage-races.show', $race->stageRace) }}" class="text-indigo-600 hover:text-indigo-800 font-medium">{{ $race->stageRace->name }}</a>:
+                                la formazione si schiera sulla corsa e vale per tutte le tappe.
+                            </p>
+                        @endif
                         <dl class="space-y-2">
                             <div class="flex justify-between">
                                 <dt class="text-sm text-gray-600">Data:</dt>
@@ -97,7 +104,7 @@
                                     @endforeach
                                 </ul>
 
-                                @if($race->hasResults())
+                                @if($race->hasResults() || $bonuses->isNotEmpty())
                                     <div class="mt-4 p-3 bg-green-100 rounded-lg">
                                         <p class="text-sm font-semibold text-green-800">
                                             Crediti guadagnati: {{ $teamCredits }}M
@@ -196,6 +203,41 @@
                             </tbody>
                         </table>
                     </div>
+                </div>
+            @endif
+
+            {{-- Bonus classifica (corse a tappe) --}}
+            @if($bonuses->isNotEmpty())
+                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-4">
+                        {{ $race->isStageRaceFinal() ? 'Podi delle classifiche finali' : 'Leader delle classifiche dopo la tappa' }}
+                    </h3>
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Classifica</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pos.</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Corridore</th>
+                                <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Crediti</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            @foreach($bonuses as $bonus)
+                                @php $isInMyLineup = $lineup && $lineup->hasRider($bonus->rider); @endphp
+                                <tr class="{{ $isInMyLineup ? 'bg-green-50' : '' }}">
+                                    <td class="px-4 py-3 text-sm">{{ $bonus->classification_label }}</td>
+                                    <td class="px-4 py-3 text-sm">{{ $bonus->position }}</td>
+                                    <td class="px-4 py-3 text-sm">
+                                        {{ $bonus->rider->name }}
+                                        @if($isInMyLineup)
+                                            <span class="ml-2 text-xs text-green-600">(tuo)</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-right font-medium text-green-600">+{{ $bonus->credits }}M</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             @endif
 

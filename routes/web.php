@@ -3,6 +3,7 @@ use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PlayerTeamController;
 use App\Http\Controllers\RaceController;
+use App\Http\Controllers\StageRaceController;
 use Illuminate\Support\Facades\Auth;
 
 /*
@@ -70,6 +71,10 @@ Route::post('/market/cancel/{trade}', [PlayerTeamController::class, 'cancelTrade
         Route::get('/races/{race}/lineup', [RaceController::class, 'lineup'])->name('races.lineup');
         Route::post('/races/{race}/lineup', [RaceController::class, 'saveLineup'])->name('races.lineup.save');
         Route::get('/races/{race}/standings', [RaceController::class, 'standings'])->name('races.standings');
+
+        Route::get('/stage-races/{stageRace}', [StageRaceController::class, 'show'])->name('stage-races.show');
+        Route::get('/stage-races/{stageRace}/lineup', [StageRaceController::class, 'lineup'])->name('stage-races.lineup');
+        Route::post('/stage-races/{stageRace}/lineup', [StageRaceController::class, 'saveLineup'])->name('stage-races.lineup.save');
     });
 
     // Rotte per la classifica generale

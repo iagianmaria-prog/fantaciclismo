@@ -60,8 +60,13 @@
                                                 @foreach($item['rider_results'] as $riderResult)
                                                     <div class="flex justify-between items-center bg-gray-50 rounded px-2 py-1">
                                                         <span class="text-sm text-gray-700">
-                                                            <span class="font-medium">{{ $riderResult['position'] }}°</span>
+                                                            @if($riderResult['position'])
+                                                                <span class="font-medium">{{ $riderResult['position'] }}°</span>
+                                                            @endif
                                                             {{ $riderResult['rider']->name }}
+                                                            @if($riderResult['label'])
+                                                                <span class="text-xs text-gray-500">· {{ $riderResult['label'] }}</span>
+                                                            @endif
                                                         </span>
                                                         <span class="text-sm font-medium text-green-600">+{{ $riderResult['credits'] }}</span>
                                                     </div>

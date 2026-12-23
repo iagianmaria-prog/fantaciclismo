@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\RaceResource\Pages;
 use App\Models\Race;
+use App\Models\StageRace;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -37,12 +38,20 @@ class RaceResource extends Resource
 
                 Forms\Components\Select::make('type')
                     ->label('Tipo')
-                    ->options([
-                        'classica' => 'Classica',
-                        'tappa' => 'Tappa',
-                        'cronometro' => 'Cronometro',
-                    ])
+                    ->options(fn (?Race $record) => $record?->isStageRaceFinal()
+                        ? [StageRace::FINAL_TYPE => 'Classifiche finali']
+                        : [
+                            'classica' => 'Classica',
+                            'tappa' => 'Tappa',
+                            'cronometro' => 'Cronometro',
+                        ])
                     ->required(),
+
+                Forms\Components\Placeholder::make('stage_race_info')
+                    ->label('Corsa a tappe')
+                    ->content(fn (?Race $record) => $record?->stageRace?->name)
+                    ->helperText('Importanza, corridori schierabili e scadenza formazione si modificano nella corsa a tappe.')
+                    ->visible(fn (?Race $record) => $record?->stage_race_id !== null),
 
                 Forms\Components\TextInput::make('importance')
                     ->label('Importanza (moltiplicatore crediti)')
@@ -103,8 +112,14 @@ class RaceResource extends Resource
                         'classica' => 'Classica',
                         'tappa' => 'Tappa',
                         'cronometro' => 'Cronometro',
+                        StageRace::FINAL_TYPE => 'Classifiche finali',
                         default => $state,
                     }),
+
+                Tables\Columns\TextColumn::make('stageRace.name')
+                    ->label('Corsa a tappe')
+                    ->placeholder('—')
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('importance')
                     ->label('Importanza')
