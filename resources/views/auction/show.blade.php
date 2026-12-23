@@ -39,6 +39,24 @@
                 </div>
             @endif
 
+            @if($limits)
+                <div class="mb-6 p-4 rounded-lg bg-white shadow-sm text-sm text-gray-700">
+                    <p class="font-medium mb-2">
+                        La tua rosa: {{ $limits['roster'] }}{{ $limits['team_size'] ? ' / ' . $limits['team_size'] : '' }} corridori
+                        @if(!is_null($limits['repair_left']))
+                            · Acquisti in riparazione rimasti in questa stagione: {{ $limits['repair_left'] }}
+                        @endif
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($limits['categories'] as $category)
+                            <span class="px-2 py-1 rounded text-xs {{ $category['max'] && $category['count'] >= $category['max'] ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700' }}">
+                                {{ $category['name'] }}: {{ $category['count'] }}{{ $category['max'] ? ' / ' . $category['max'] : '' }}
+                            </span>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
                     <h3 class="text-lg font-medium">Corridori Svincolati</h3>

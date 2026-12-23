@@ -105,7 +105,8 @@ class BuyRiderTest extends TestCase
 
     public function test_cannot_exceed_category_limit(): void
     {
-        // Il default di max_gc è 8: riempie la rosa fino al limite
+        // Limite della categoria a 8: riempie la rosa fino al limite
+        $this->category->update(['max_riders' => 8]);
         for ($i = 0; $i < 8; $i++) {
             Rider::create([
                 'name' => "Owned Rider {$i}",

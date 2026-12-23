@@ -14,6 +14,9 @@ use App\Models\Race;
 use App\Models\RaceBonus;
 use App\Models\RaceLineup;
 use App\Models\RaceResult;
+use App\Models\RiderCategory;
+use App\Models\RosterMove;
+use App\Services\LeagueRules;
 use Exception;
 
 class PlayerTeamController extends Controller
@@ -64,10 +67,33 @@ class PlayerTeamController extends Controller
             }
         }
 
+        // Riepilogo delle regole per la squadra: rosa, posti per categoria, acquisti in riparazione
+        $team = Auth::user()->playerTeam;
+        $limits = null;
+        if ($team) {
+            $countsByCategory = $team->riders()->selectRaw('rider_category_id, count(*) as total')
+                ->groupBy('rider_category_id')->pluck('total', 'rider_category_id');
+            $maxSignings = LeagueRules::limit('max_new_signings_from_free_agents');
+
+            $limits = [
+                'roster' => $countsByCategory->sum(),
+                'team_size' => LeagueRules::limit('team_size'),
+                'categories' => RiderCategory::orderBy('name')->get()->map(fn ($category) => [
+                    'name' => $category->name,
+                    'count' => (int) ($countsByCategory[$category->id] ?? 0),
+                    'max' => LeagueRules::categoryLimit($category),
+                ]),
+                'repair_left' => $activeAuction?->type === 'repair' && $maxSignings !== null
+                    ? max(0, $maxSignings - LeagueRules::repairSigningsThisSeason($team))
+                    : null,
+            ];
+        }
+
         return view('auction.show', [
             'riders' => $riders,
             'activeAuction' => $activeAuction,
             'contractDuration' => $contractDuration,
+            'limits' => $limits,
         ]);
     }
 
@@ -97,26 +123,23 @@ class PlayerTeamController extends Controller
                 return back()->with('error', 'Questo corridore è già stato acquistato!');
             }
 
-            // Usa il valore corrente (se impostato) o il valore base
-            $purchasePrice = $rider->current_value ?? $rider->initial_value;
-
-            if ($team->balance < $purchasePrice) {
+            if ($reason = LeagueRules::purchaseBlockReason($team, $rider, $activeAuction)) {
                 DB::rollBack();
-                return back()->with('error', "Budget non sufficiente! Costo: {$purchasePrice}M, Budget: {$team->balance}M");
+                return back()->with('error', $reason);
             }
 
-            $categoryKey = 'max_' . strtolower($rider->category->name);
-            $maxForCategory = SettingManager::get($categoryKey);
+            // Usa il valore corrente (se impostato) o il valore base, più l'eventuale multa per riacquisto
+            $purchasePrice = $rider->current_value ?? $rider->initial_value;
+            $penalty = LeagueRules::rebuyPenalty($team, $rider);
+            $totalCost = $purchasePrice + $penalty;
 
-            if ($maxForCategory !== null) {
-                $currentCountForCategory = $team->riders()->where('rider_category_id', $rider->rider_category_id)->count();
-                if ($currentCountForCategory >= $maxForCategory) {
-                    DB::rollBack();
-                    return back()->with('error', "Hai già raggiunto il numero massimo di corridori per la categoria {$rider->category->name}!");
-                }
+            if ($team->balance < $totalCost) {
+                DB::rollBack();
+                $penaltyNote = $penalty ? " (prezzo {$purchasePrice}M + multa riacquisto {$penalty}M)" : '';
+                return back()->with('error', "Budget non sufficiente! Costo: {$totalCost}M{$penaltyNote}, Budget: {$team->balance}M");
             }
 
-            $team->balance -= $purchasePrice;
+            $team->balance -= $totalCost;
             $team->save();
 
             $auctionType = $activeAuction->type;
@@ -134,10 +157,19 @@ class PlayerTeamController extends Controller
             $rider->contract_start_date = now();
             $rider->save();
 
+            RosterMove::create([
+                'player_team_id' => $team->id,
+                'rider_id' => $rider->id,
+                'type' => $auctionType === 'repair' ? RosterMove::PURCHASE_REPAIR : RosterMove::PURCHASE_INITIAL,
+                'season' => LeagueRules::season(),
+                'amount' => $totalCost,
+            ]);
+
             DB::commit();
 
             $auctionLabel = $auctionType === 'repair' ? 'Asta Riparazione' : 'Asta Iniziale';
-            return back()->with('status', "Corridore {$rider->name} acquistato con successo! ({$auctionLabel} - Contratto di {$contractYears} anni)");
+            $penaltyNote = $penalty ? " Multa per riacquisto: {$penalty}M." : '';
+            return back()->with('status', "Corridore {$rider->name} acquistato con successo! ({$auctionLabel} - Contratto di {$contractYears} anni){$penaltyNote}");
         } catch (Exception $e) {
             DB::rollBack();
             return back()->with('error', "Si è verificato un errore imprevisto durante l'acquisto. Riprova.");
@@ -165,13 +197,21 @@ class PlayerTeamController extends Controller
                 return back()->with('error', 'Non puoi svincolare un corridore che non ti appartiene.');
             }
 
-            $recoveryPercentage = SettingManager::get('release_recovery_percentage_mid_season');
-            $recoveredValue = floor(($rider->initial_value * $recoveryPercentage) / 100);
+            $recoveryPercentage = LeagueRules::releaseRecoveryPercentage();
+            $recoveredValue = (int) floor(($rider->initial_value * $recoveryPercentage) / 100);
 
             $team->balance += $recoveredValue;
             $team->save();
             $rider->player_team_id = null;
             $rider->save();
+
+            RosterMove::create([
+                'player_team_id' => $team->id,
+                'rider_id' => $rider->id,
+                'type' => RosterMove::RELEASE,
+                'season' => LeagueRules::season(),
+                'amount' => $recoveredValue,
+            ]);
 
             DB::commit();
             return back()->with('status', "Corridore {$rider->name} svincolato! Hai recuperato {$recoveredValue} fantamilioni.");
@@ -258,6 +298,14 @@ class PlayerTeamController extends Controller
                 }
             }
 
+            // Regole di lega: numero di scambi per stagione e dimensione massima della rosa
+            $reason = LeagueRules::tradeBlockReason($receivingTeam, $offeredRiders->count(), $requestedRiders->count(), 'La tua squadra')
+                ?? LeagueRules::tradeBlockReason($offeringTeam, $requestedRiders->count(), $offeredRiders->count(), 'La squadra proponente');
+            if ($reason) {
+                DB::rollBack();
+                return back()->with('error', $reason);
+            }
+
             // Validazione limiti categoria per SQUADRA CHE ACCETTA (receiving)
             // Calcola il bilancio netto per ogni categoria
             $categoryChangesReceiving = [];
@@ -273,8 +321,7 @@ class PlayerTeamController extends Controller
             foreach ($categoryChangesReceiving as $categoryId => $netChange) {
                 if ($netChange > 0) {
                     $rider = $offeredRiders->firstWhere('rider_category_id', $categoryId);
-                    $categoryKey = 'max_' . strtolower($rider->category->name);
-                    $maxForCategory = SettingManager::get($categoryKey);
+                    $maxForCategory = LeagueRules::categoryLimit($rider->category);
 
                     if ($maxForCategory !== null) {
                         $currentCount = $receivingTeam->riders()
@@ -303,8 +350,7 @@ class PlayerTeamController extends Controller
             foreach ($categoryChangesOffering as $categoryId => $netChange) {
                 if ($netChange > 0) {
                     $rider = $requestedRiders->firstWhere('rider_category_id', $categoryId);
-                    $categoryKey = 'max_' . strtolower($rider->category->name);
-                    $maxForCategory = SettingManager::get($categoryKey);
+                    $maxForCategory = LeagueRules::categoryLimit($rider->category);
 
                     if ($maxForCategory !== null) {
                         $currentCount = $offeringTeam->riders()
@@ -354,6 +400,7 @@ class PlayerTeamController extends Controller
             }
 
             $trade->status = 'accepted';
+            $trade->season = LeagueRules::season();
             $trade->save();
 
             DB::commit();

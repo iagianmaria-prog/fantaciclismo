@@ -73,6 +73,29 @@
             </div>
         </x-filament::section>
 
+        {{-- Stagione e fase --}}
+        <x-filament::section>
+            <x-slot name="heading">
+                Stagione {{ \App\Services\LeagueRules::season() }} · {{ \App\Services\LeagueRules::phaseLabel() }}
+            </x-slot>
+            <x-slot name="description">
+                La fase decide quanto si recupera con uno svincolo:
+                {{ \App\Services\SettingManager::get('release_recovery_percentage_pre_season') }}% in pre-stagione,
+                {{ \App\Services\SettingManager::get('release_recovery_percentage_mid_season') }}% a stagione in corso.
+                Scambi, acquisti in riparazione e multe per riacquisto si contano per stagione.
+            </x-slot>
+
+            @if (\App\Services\LeagueRules::isPreSeason())
+                <x-filament::button wire:click="startSeason" wire:confirm="Avviare la stagione? Da ora gli svincoli recuperano la percentuale di stagione in corso." icon="heroicon-o-play">
+                    Inizia la stagione
+                </x-filament::button>
+            @else
+                <x-filament::button wire:click="setPreSeason" color="gray" icon="heroicon-o-arrow-uturn-left">
+                    Torna in pre-stagione
+                </x-filament::button>
+            @endif
+        </x-filament::section>
+
         {{-- Gestione Contratti e Fine Stagione --}}
         <x-filament::section>
             <x-slot name="heading">
@@ -91,6 +114,7 @@
                     <li><strong>Decrementa contratti</strong> di 1 anno</li>
                     <li><strong>Svincola corridori</strong> con contratto scaduto</li>
                     <li><strong>Resetta formazioni</strong> delle gare</li>
+                    <li><strong>Passa alla stagione {{ \App\Services\LeagueRules::season() + 1 }}</strong>, in pre-stagione: i conteggi di scambi e acquisti ripartono da zero</li>
                 </ol>
                 <x-filament::button
                     wire:click="endSeason"

@@ -51,7 +51,8 @@ Crea, modifica ed elimina gli account.
 ### 2.3 Rider Categories (categorie corridori)
 - Crea, rinomina, elimina
 - Una categoria con corridori associati non si può eliminare (il pannello lo segnala)
-- Il **nome** decide il limite di rosa: il sistema cerca l'impostazione `max_` + nome in minuscolo. Usa `Next_Gen` (con underscore), non `Next Gen`, per agganciare `max_next_gen`
+- **Massimo in rosa**: quanti corridori di questa categoria può avere una squadra. Vuoto = nessun limite. Si imposta qui, per ogni categoria, anche per quelle nuove (es. "Under 25")
+- Le categorie create in automatico dall'import CSV nascono **senza limite**: ricordati di compilarlo
 
 ### 2.4 Riders (corridori)
 - Creazione manuale o **"Importa Corridori da CSV"** (formato nella sezione 6)
@@ -122,10 +123,15 @@ Le tabelle dei crediti per posizione, una per tipo di gara.
 Tutti gli scambi tra squadre: chi propone, chi riceve, corridori offerti e richiesti, crediti, stato, motivo del rifiuto. Filtri per stato e per squadra.
 
 ### 2.9 Regole del Gioco (impostazioni)
-Budget, limiti per categoria, contratti, svalutazione, stipendi, svincoli. Elenco completo nella sezione 7.
+Budget, rosa, contratti, svincoli, scambi, multe, svalutazione, stipendi. Elenco completo nella sezione 7.
 
 ### 2.10 Gestione Lega
 **Statistiche** della lega (squadre, corridori, gare, scambi).
+
+**Stagione e fase:** in alto vedi "Stagione N · Pre-stagione" o "Stagione in corso".
+- **"Inizia la stagione"** / **"Torna in pre-stagione"** cambiano la fase. La fase decide quanto si recupera con uno svincolo (100% o 50%)
+- Scambi, acquisti in riparazione e multe per riacquisto si contano per stagione
+- **"Fine stagione completa"** passa da sola alla stagione successiva, in pre-stagione
 
 **Azzeramenti:**
 | Azione | Effetto |
@@ -165,16 +171,18 @@ Budget, limiti per categoria, contratti, svalutazione, stipendi, svincoli. Elenc
 ### 3.1 Asta
 - Vedi il tipo di asta (iniziale in blu, riparazione in arancione) e la durata del contratto che riceverai
 - Il prezzo è il valore corrente del corridore
-- L'acquisto è bloccato se il budget non basta o se hai già il massimo di corridori di quella categoria
+- In cima alla pagina un riepilogo: corridori in rosa sul massimo, posti occupati per ogni categoria, acquisti in riparazione rimasti
+- L'acquisto è bloccato se il budget non basta, se la rosa è al completo, se hai già il massimo di quella categoria o, in un'asta di riparazione, se hai finito gli acquisti della stagione
+- Ricomprare nella stessa stagione un corridore che avevi svincolato costa il prezzo più la multa (oggi 25M)
 - Se due giocatori comprano lo stesso corridore nello stesso istante, lo prende solo il primo
 
 ### 3.2 Svincolo
-Dalla dashboard. Recuperi una percentuale del **valore base** (oggi il 50% durante la stagione) e il corridore torna libero.
+Dalla dashboard. Recuperi una percentuale del **valore base**: 100% in pre-stagione, 50% a stagione in corso. Il corridore torna libero.
 
 ### 3.3 Scambi
 - Scegli la squadra, i corridori che offri, quelli che chiedi, ed eventualmente crediti da offrire **o** da chiedere (non entrambi, non negativi)
 - Chi riceve accetta o rifiuta (con motivo); chi propone può annullare finché è in attesa
-- L'accettazione è bloccata se una delle due squadre supererebbe un limite di categoria, se un corridore non è più disponibile o se il budget non basta
+- L'accettazione è bloccata se una delle due squadre supererebbe un limite di categoria o il massimo della rosa, se una delle due ha già fatto gli scambi consentiti nella stagione (oggi 5), se un corridore non è più disponibile o se il budget non basta
 
 ### 3.4 Gare e formazioni
 - Quando una gara ha le formazioni aperte, scegli i corridori (fino al numero indicato) e salvi; puoi modificare fino alla deadline
@@ -246,7 +254,7 @@ Del Toro;Isaac;Next_Gen;65;UAE Team Emirates
 | Colonna | Obbligatoria | Note |
 |---------|--------------|------|
 | Cognome, Nome | Sì | Salvato come "Cognome Nome" |
-| Categoria | Sì | Se non esiste viene creata |
+| Categoria | Sì | Se non esiste viene creata, senza limite di rosa |
 | Prezzo | Sì | Valore base in milioni |
 | Team_Ufficiale | No | Squadra reale |
 | Contratto_Anni | No | Anni di contratto |
@@ -267,20 +275,28 @@ Con il CSV i crediti sono quelli scritti nel file: tabelle e importanza non veng
 
 ## 7. Impostazioni di gioco
 
-Pannello admin → **Regole del Gioco**.
+Pannello admin → **Regole del Gioco**. La colonna **Stato** dice se una regola è **Attiva** o **Non ancora attiva**: quelle non attive si possono modificare, ma per ora non hanno effetto. Per i limiti numerici, **0 = nessun limite**.
+
+**Regole attive**
 
 | Chiave | Predefinito | Significato |
 |--------|-------------|-------------|
 | initial_budget | 700 | Budget iniziale (milioni) |
-| team_size | 45 | Corridori per squadra |
+| team_size | 45 | Massimo di corridori in rosa: blocca acquisti e scambi che lo supererebbero |
 | contract_duration_initial | 2 | Anni di contratto, asta iniziale |
 | contract_duration_repair | 1.5 | Anni di contratto, asta di riparazione (si usa la parte intera: 1) |
-| max_gc, max_puncher, max_pave, max_velocisti, max_cronomen, max_gregari, max_next_gen | 8, 8, 5, 7, 3, 6, 8 | Massimo per categoria |
-| release_recovery_percentage_mid_season | 50 | % del valore base recuperata con uno svincolo |
-| release_recovery_percentage_pre_season | 100 | % recuperata prima della stagione |
+| release_recovery_percentage_pre_season | 100 | % del valore base recuperata con uno svincolo in pre-stagione |
+| release_recovery_percentage_mid_season | 50 | % del valore base recuperata con uno svincolo a stagione in corso |
+| rebuy_penalty_amount | 25 | Multa se una squadra ricompra nella stessa stagione un corridore che aveva svincolato |
+| max_trades_per_team | 5 | Scambi accettati per squadra in una stagione (conta sia chi propone sia chi accetta) |
+| max_new_signings_from_free_agents | 5 | Acquisti nelle aste di riparazione per squadra in una stagione (l'asta iniziale non conta) |
 | annual_devaluation_percentage | 20 | Svalutazione di fine stagione |
 | salary_percentage | 20 | Stipendio = % del valore |
 | min_salary_amount | 1 | Stipendio minimo |
+
+**Non ancora attive:** max_postponed_payment_amount (pagamenti posticipati), forced_release_recovery_percentage (svincolo forzato), confirmations_* (conferme di fine stagione).
+
+I **limiti per categoria** non sono qui: sono il campo "Massimo in rosa" di ogni categoria (sezione 2.3).
 
 ---
 

@@ -34,8 +34,19 @@ class SettingResource extends Resource
                     ->label('Regola')
                     ->disabled()
                     ->columnSpanFull(),
-                Forms\Components\Textarea::make('value')
+                Forms\Components\Placeholder::make('description')
+                    ->label('Descrizione')
+                    ->content(fn (?Setting $record) => SettingManager::$specialKeys[$record?->key]['description'] ?? '')
+                    ->columnSpanFull(),
+                Forms\Components\Placeholder::make('inactive_notice')
+                    ->label('')
+                    ->content('Questa regola non è ancora attiva: puoi modificarne il valore, ma per ora non ha effetto sul gioco.')
+                    ->visible(fn (?Setting $record) => $record && !SettingManager::isActive($record->key))
+                    ->columnSpanFull(),
+                Forms\Components\TextInput::make('value')
                     ->label('Valore')
+                    ->numeric()
+                    ->minValue(0)
                     ->required()
                     ->columnSpanFull(),
             ]);
@@ -56,6 +67,11 @@ class SettingResource extends Resource
                 Tables\Columns\TextColumn::make('value')
                     ->label('Valore Attuale')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('status')
+                    ->label('Stato')
+                    ->badge()
+                    ->getStateUsing(fn (Setting $record): string => SettingManager::isActive($record->key) ? 'Attiva' : 'Non ancora attiva')
+                    ->color(fn (string $state): string => $state === 'Attiva' ? 'success' : 'gray'),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()

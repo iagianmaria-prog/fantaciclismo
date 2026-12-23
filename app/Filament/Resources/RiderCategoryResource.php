@@ -31,6 +31,12 @@ class RiderCategoryResource extends Resource
             ->unique(ignoreRecord: true)
             // 4. Impostiamo una lunghezza massima
             ->maxLength(255),
+
+        Forms\Components\TextInput::make('max_riders')
+            ->label('Massimo in rosa')
+            ->helperText('Quanti corridori di questa categoria può avere al massimo una squadra. Vuoto = nessun limite.')
+            ->numeric()
+            ->minValue(1),
     ]);
 }
 
@@ -43,6 +49,13 @@ public static function table(Table $table): Table
             Tables\Columns\TextColumn::make('name')
                 ->searchable()
                 ->sortable(),
+            Tables\Columns\TextColumn::make('max_riders')
+                ->label('Massimo in rosa')
+                ->placeholder('Nessun limite')
+                ->sortable(),
+            Tables\Columns\TextColumn::make('riders_count')
+                ->label('Corridori')
+                ->counts('riders'),
 
             // Questa è opzionale, ma utile
             Tables\Columns\TextColumn::make('created_at')

@@ -17,7 +17,8 @@ class Trade extends Model
         'money_adjustment',
         'status',
         'rejection_reason',
-        'parent_trade_id'
+        'parent_trade_id',
+        'season',
     ];
 
     public function offeringTeam(): BelongsTo

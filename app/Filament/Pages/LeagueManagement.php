@@ -9,6 +9,7 @@ use App\Models\RaceLineup;
 use App\Models\RaceResult;
 use App\Models\Rider;
 use App\Models\Trade;
+use App\Services\LeagueRules;
 use App\Services\SettingManager;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -286,6 +287,27 @@ class LeagueManagement extends Page
             ->send();
     }
 
+    public function startSeason(): void
+    {
+        LeagueRules::setPhase(LeagueRules::PHASE_IN_SEASON);
+
+        Notification::make()
+            ->title('Stagione ' . LeagueRules::season() . ' iniziata')
+            ->body('Gli svincoli ora recuperano la percentuale di stagione in corso.')
+            ->success()
+            ->send();
+    }
+
+    public function setPreSeason(): void
+    {
+        LeagueRules::setPhase(LeagueRules::PHASE_PRE_SEASON);
+
+        Notification::make()
+            ->title('Tornato in pre-stagione')
+            ->success()
+            ->send();
+    }
+
     /**
      * Esegue tutte le operazioni di fine stagione:
      * 1. Deduce stipendi
@@ -293,6 +315,7 @@ class LeagueManagement extends Page
      * 3. Decrementa contratti
      * 4. Svincola contratti scaduti
      * 5. Reset dati gare
+     * 6. Passa alla stagione successiva, in pre-stagione
      */
     public function endSeason(): void
     {
@@ -364,6 +387,10 @@ class LeagueManagement extends Page
             RaceLineup::query()->delete();
             Race::query()->update(['status' => 'upcoming', 'credits_distributed_at' => null]);
             $report[] = "Formazioni azzerate, gare resettate";
+
+            // 6. Nuova stagione, in pre-stagione: i conteggi per stagione ripartono da zero
+            $newSeason = LeagueRules::advanceSeason();
+            $report[] = "Inizia la stagione {$newSeason} (pre-stagione)";
 
             DB::commit();
 
