@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('races', function (Blueprint $table) {
-            // Moltiplicatore dei crediti della tabella base, da 1 a 3
+            // Moltiplicatore dei crediti della tabella base, da 0,5 a 3
             $table->decimal('importance', 4, 2)->default(1);
         });
     }

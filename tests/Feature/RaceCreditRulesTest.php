@@ -51,11 +51,11 @@ class RaceCreditRulesTest extends TestCase
 
     public function test_importance_multiplies_the_base_table(): void
     {
-        $this->assertSame(200, $this->makeRace('classica', 2)->creditsForPosition(1));
         $this->assertSame(150, $this->makeRace('classica', 1.5)->creditsForPosition(1));
         $this->assertSame(100, $this->makeRace('classica', 1)->creditsForPosition(1));
-        $this->assertSame(105, $this->makeRace('classica', 1.5)->creditsForPosition(3));
-        $this->assertSame(0, $this->makeRace('classica', 2)->creditsForPosition(99));
+        $this->assertSame(35, $this->makeRace('classica', 0.5)->creditsForPosition(3));
+        $this->assertSame(300, $this->makeRace('classica', 3)->creditsForPosition(1));
+        $this->assertSame(0, $this->makeRace('classica', 1.5)->creditsForPosition(99));
     }
 
     public function test_new_races_default_to_importance_one(): void
@@ -85,6 +85,24 @@ class RaceCreditRulesTest extends TestCase
         $this->assertSame(150, RaceResult::where('race_id', $race->id)->where('rider_id', $rider->id)->value('credits_earned'));
     }
 
+    public function test_race_form_accepts_minor_race_importance(): void
+    {
+        Livewire::actingAs($this->admin)
+            ->test(CreateRace::class)
+            ->fillForm([
+                'name' => 'Gara minore',
+                'date' => now()->toDateString(),
+                'type' => 'classica',
+                'importance' => 0.5,
+                'lineup_size' => 9,
+                'status' => 'upcoming',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(0.5, Race::where('name', 'Gara minore')->sole()->importance);
+    }
+
     public function test_race_form_saves_importance(): void
     {
         Livewire::actingAs($this->admin)
@@ -109,9 +127,9 @@ class RaceCreditRulesTest extends TestCase
             ->assertSee('×1,5');
     }
 
-    public function test_race_form_rejects_importance_outside_one_to_three(): void
+    public function test_race_form_rejects_importance_outside_half_to_three(): void
     {
-        foreach ([0.5, 3.5] as $importance) {
+        foreach ([0.4, 3.5] as $importance) {
             Livewire::actingAs($this->admin)
                 ->test(CreateRace::class)
                 ->fillForm([
@@ -131,16 +149,16 @@ class RaceCreditRulesTest extends TestCase
 
     public function test_out_of_range_importance_is_clamped_by_migration(): void
     {
-        $low = $this->makeRace('classica', 0.5);
+        $low = $this->makeRace('classica', 0.2);
         $high = $this->makeRace('classica', 4);
-        $ok = $this->makeRace('classica', 2);
+        $minor = $this->makeRace('classica', 0.5);
 
         $migration = require database_path('migrations/2026_12_23_000000_clamp_race_importance_to_range.php');
         $migration->up();
 
-        $this->assertSame(1.0, $low->fresh()->importance);
+        $this->assertSame(0.5, $low->fresh()->importance);
         $this->assertSame(3.0, $high->fresh()->importance);
-        $this->assertSame(2.0, $ok->fresh()->importance);
+        $this->assertSame(0.5, $minor->fresh()->importance);
     }
 
     public function test_admin_can_list_and_edit_rules(): void

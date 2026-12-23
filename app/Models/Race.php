@@ -27,14 +27,14 @@ class Race extends Model
         'importance' => 'float',
     ];
 
-    public const IMPORTANCE_MIN = 1;
+    public const IMPORTANCE_MIN = 0.5;
 
     public const IMPORTANCE_MAX = 3;
 
     public const IMPORTANCE_PRESETS = [
-        '2' => 'Monumento (×2)',
-        '1.5' => 'Classica WorldTour (×1,5)',
-        '1' => 'Gara minore (×1)',
+        '1.5' => 'Monumento (×1,5)',
+        '1' => 'Classica WorldTour (×1)',
+        '0.5' => 'Gara minore (×0,5)',
     ];
 
     /**

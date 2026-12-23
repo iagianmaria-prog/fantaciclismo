@@ -78,7 +78,7 @@ Imposti data e ora di inizio e fine: l'asta **si apre e si chiude da sola** (pro
 | Campo | Note |
 |-------|------|
 | Tipo | Classica, Tappa, Cronometro: sceglie la tabella crediti |
-| Importanza | Moltiplicatore dei crediti: ×1 gara minore, ×1,5 classica WorldTour, ×2 monumento, oppure un valore libero da 1 a 3 |
+| Importanza | Moltiplicatore dei crediti: ×0,5 gara minore, ×1 classica WorldTour, ×1,5 monumento, oppure un valore libero da 0,5 a 3 |
 | Corridori schierabili | Massimo di corridori per formazione |
 | Deadline formazione | Dopo questa data e ora le formazioni sono chiuse |
 | Stato | In arrivo → Formazioni aperte → In corso → Completata |
@@ -180,7 +180,7 @@ Tabelle predefinite (modificabili in Regole crediti):
 | 20° | 6 | 2 | — |
 | oltre | 0 | 0 | 0 |
 
-Esempi: vincitore della Sanremo (classica, ×2) = 200. Terzo di una classica WorldTour (×1,5) = 105. Vincitore di una gara minore (×1) = 100.
+Esempi: vincitore della Sanremo (classica, ×1,5) = 150. Vincitore di una classica WorldTour (×1) = 100. Terzo di una gara minore (×0,5) = 35.
 
 **Alla squadra arrivano solo i crediti dei corridori che aveva in formazione per quella gara.** Avere un corridore in rosa non basta.
 
