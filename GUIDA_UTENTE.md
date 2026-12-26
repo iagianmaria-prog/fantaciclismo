@@ -135,7 +135,11 @@ Budget, rosa, contratti, svincoli, scambi, multe, svalutazione, stipendi. Elenco
 ### 2.10 Gestione Lega
 **Statistiche** della lega (squadre, corridori, gare, scambi).
 
+**Registrazione:** imposta un **codice di invito** (almeno 6 caratteri, oppure "Genera codice casuale"). Da quel momento, per registrarsi su /register serve il codice; maiuscole e spazi non contano. Campo vuoto = registrazione aperta a chiunque abbia il link. Gli account già creati non cambiano. Dopo 10 tentativi in un minuto la registrazione si blocca per un po'.
+
 **Collegati ora:** chi ha usato l'app negli ultimi 5 minuti, con squadra e orario.
+
+**Aggiornamenti di sicurezza:** ogni 2-3 mesi aggiorna le librerie (`composer update`), lancia `php artisan test` e, se tutto è verde, fai snapshot e deploy. `composer audit` mostra se ci sono problemi noti.
 
 **Stagione e fase:** in alto vedi "Stagione N · Pre-stagione" o "Stagione in corso".
 - **"Inizia la stagione"** / **"Torna in pre-stagione"** cambiano la fase. La fase decide quanto si recupera con uno svincolo (100% o 50%)

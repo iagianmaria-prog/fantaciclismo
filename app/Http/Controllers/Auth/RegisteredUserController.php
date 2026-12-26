@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\RegistrationGate;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,17 @@ class RegisteredUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'invite_code' => [
+                RegistrationGate::requiresCode() ? 'required' : 'nullable',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (!RegistrationGate::accepts($value)) {
+                        $fail('Codice di invito non valido. Chiedilo all\'organizzatore della lega.');
+                    }
+                },
+            ],
+        ], [
+            'invite_code.required' => 'Serve il codice di invito: chiedilo all\'organizzatore della lega.',
         ]);
 
         $user = User::create([

@@ -11,12 +11,14 @@ use App\Models\Rider;
 use App\Models\Trade;
 use App\Models\User;
 use App\Services\LeagueRules;
+use App\Services\RegistrationGate;
 use App\Services\SettingManager;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class LeagueManagement extends Page
 {
@@ -286,6 +288,38 @@ class LeagueManagement extends Page
             ->body("Stipendi ({$salaryPercentage}% del valore) detratti da " . count($teams) . " squadre.")
             ->success()
             ->send();
+    }
+
+    /** Codice di invito in modifica nel riquadro "Registrazione" */
+    public string $inviteCode = '';
+
+    public function mount(): void
+    {
+        $this->inviteCode = RegistrationGate::code() ?? '';
+    }
+
+    public function saveInviteCode(): void
+    {
+        $this->inviteCode = trim($this->inviteCode);
+
+        if ($this->inviteCode !== '' && mb_strlen($this->inviteCode) < 6) {
+            Notification::make()->title('Codice troppo corto')->body('Usa almeno 6 caratteri, così non si indovina facilmente.')->danger()->send();
+            return;
+        }
+
+        RegistrationGate::setCode($this->inviteCode);
+
+        Notification::make()
+            ->title($this->inviteCode === '' ? 'Registrazione aperta a tutti' : 'Codice di invito salvato')
+            ->body($this->inviteCode === '' ? 'Chiunque abbia il link può registrarsi.' : 'Da ora per registrarsi serve il codice. Gli account già creati non cambiano.')
+            ->success()
+            ->send();
+    }
+
+    public function generateInviteCode(): void
+    {
+        $this->inviteCode = 'CICLO-' . strtoupper(Str::random(6));
+        $this->saveInviteCode();
     }
 
     /** Utenti attivi negli ultimi minuti, i più recenti per primi */

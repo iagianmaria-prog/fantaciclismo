@@ -73,6 +73,29 @@
             </div>
         </x-filament::section>
 
+        {{-- Registrazione --}}
+        <x-filament::section>
+            <x-slot name="heading">Registrazione</x-slot>
+            <x-slot name="description">
+                @if (\App\Services\RegistrationGate::requiresCode())
+                    Per registrarsi serve il codice di invito. Mandalo solo ai giocatori della lega.
+                @else
+                    ⚠️ Registrazione aperta: chiunque abbia il link può registrarsi e creare una squadra.
+                @endif
+            </x-slot>
+
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="grow max-w-sm">
+                    <label for="inviteCode" class="text-sm font-medium">Codice di invito (vuoto = registrazione aperta)</label>
+                    <x-filament::input.wrapper class="mt-1">
+                        <x-filament::input id="inviteCode" type="text" wire:model="inviteCode" placeholder="es. CICLO-2027" />
+                    </x-filament::input.wrapper>
+                </div>
+                <x-filament::button wire:click="saveInviteCode">Salva codice</x-filament::button>
+                <x-filament::button wire:click="generateInviteCode" color="gray">Genera codice casuale</x-filament::button>
+            </div>
+        </x-filament::section>
+
         {{-- Collegati ora --}}
         @php $onlineUsers = $this->getOnlineUsers(); @endphp
         <x-filament::section>

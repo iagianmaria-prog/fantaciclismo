@@ -39,6 +39,18 @@
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
         </div>
 
+        @if (\App\Services\RegistrationGate::requiresCode())
+            <!-- Codice di invito -->
+            <div class="mt-4">
+                <x-input-label for="invite_code" value="Codice di invito" />
+
+                <x-text-input id="invite_code" class="block mt-1 w-full" type="text" name="invite_code" :value="old('invite_code')" required autocomplete="off" />
+
+                <p class="mt-1 text-sm text-gray-500">Te l'ha dato l'organizzatore della lega.</p>
+                <x-input-error :messages="$errors->get('invite_code')" class="mt-2" />
+            </div>
+        @endif
+
         <div class="flex items-center justify-end mt-4">
             <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" href="{{ route('login') }}">
                 {{ __('Already registered?') }}
