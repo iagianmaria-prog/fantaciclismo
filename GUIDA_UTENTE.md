@@ -42,6 +42,9 @@ Si registrano da soli dalla pagina di registrazione. Dopo il primo login l'app l
 
 ### 2.1 Users
 Crea, modifica ed elimina gli account.
+- **Ultima attività**: "Collegato ora" (ultimi 5 minuti), "3 ore fa", "Mai entrato". La tabella è ordinata dai più recenti; passando sopra vedi data e ora esatte
+- **Password**: non sono leggibili da nessuno, nemmeno dall'admin. In modifica il campo password si può lasciare vuoto: quella attuale resta
+- **"Reimposta password"** sulla riga di un giocatore: crea una password provvisoria e la mostra una sola volta, da comunicargli. Lui potrà cambiarla dal suo Profilo
 
 ### 2.2 Squadre
 - Crea una squadra e assegnala a un utente
@@ -131,6 +134,8 @@ Budget, rosa, contratti, svincoli, scambi, multe, svalutazione, stipendi. Elenco
 
 ### 2.10 Gestione Lega
 **Statistiche** della lega (squadre, corridori, gare, scambi).
+
+**Collegati ora:** chi ha usato l'app negli ultimi 5 minuti, con squadra e orario.
 
 **Stagione e fase:** in alto vedi "Stagione N · Pre-stagione" o "Stagione in corso".
 - **"Inizia la stagione"** / **"Torna in pre-stagione"** cambiano la fase. La fase decide quanto si recupera con uno svincolo (100% o 50%)
@@ -366,6 +371,9 @@ Laravel Cloud rideploya ed esegue le migration da solo. Quando una modifica aggi
 | Regole crediti vuote, crediti sempre 0 | Regole crediti → "Ripristina tabelle predefinite", oppure `php artisan db:seed` |
 | L'import da link PCS viene bloccato | Usa "Incolla testo" |
 | Pagina bianca o errore 500 | `php artisan config:clear && php artisan cache:clear && php artisan view:clear` |
+
+### Un giocatore ha dimenticato la password
+Users → riga del giocatore → **"Reimposta password"** → comunicagli la password provvisoria che compare.
 
 ### Password admin dimenticata
 - **Online:** cambia `ADMIN_PASSWORD` nelle variabili d'ambiente su Laravel Cloud, poi in Commands:

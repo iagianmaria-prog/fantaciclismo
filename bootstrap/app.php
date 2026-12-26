@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'has.team' => \App\Http\Middleware\EnsureUserHasTeam::class,
         ]);
+
+        $middleware->web(append: [
+            \App\Http\Middleware\TrackLastSeen::class,
+        ]);
         // === FINE CODICE CORRETTO ===
     })
     ->withExceptions(function (Exceptions $exceptions) { // NOTA: ho rimosso ': void'

@@ -73,6 +73,30 @@
             </div>
         </x-filament::section>
 
+        {{-- Collegati ora --}}
+        @php $onlineUsers = $this->getOnlineUsers(); @endphp
+        <x-filament::section>
+            <x-slot name="heading">
+                Collegati ora ({{ $onlineUsers->count() }})
+            </x-slot>
+            <x-slot name="description">
+                Chi ha usato l'app negli ultimi {{ \App\Models\User::ONLINE_MINUTES }} minuti. L'ultima attività di tutti è nella colonna "Ultima attività" di Users.
+            </x-slot>
+
+            @if ($onlineUsers->isEmpty())
+                <p class="text-sm text-gray-500">Nessuno in questo momento.</p>
+            @else
+                <ul class="text-sm space-y-1">
+                    @foreach ($onlineUsers as $onlineUser)
+                        <li>
+                            <span class="font-medium">{{ $onlineUser->name }}</span>
+                            <span class="text-gray-500">· {{ $onlineUser->playerTeam?->name ?? 'nessuna squadra' }} · {{ $onlineUser->last_seen_at->timezone('Europe/Rome')->format('H:i') }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </x-filament::section>
+
         {{-- Stagione e fase --}}
         <x-filament::section>
             <x-slot name="heading">

@@ -42,9 +42,13 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
+
+    /** Minuti di inattività entro cui un utente risulta "collegato ora" */
+    public const ONLINE_MINUTES = 5;
 
     /**
      * La relazione con la squadra del giocatore.

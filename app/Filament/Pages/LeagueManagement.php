@@ -9,6 +9,7 @@ use App\Models\RaceLineup;
 use App\Models\RaceResult;
 use App\Models\Rider;
 use App\Models\Trade;
+use App\Models\User;
 use App\Services\LeagueRules;
 use App\Services\SettingManager;
 use Filament\Actions\Action;
@@ -285,6 +286,15 @@ class LeagueManagement extends Page
             ->body("Stipendi ({$salaryPercentage}% del valore) detratti da " . count($teams) . " squadre.")
             ->success()
             ->send();
+    }
+
+    /** Utenti attivi negli ultimi minuti, i più recenti per primi */
+    public function getOnlineUsers()
+    {
+        return User::with('playerTeam')
+            ->where('last_seen_at', '>=', now()->subMinutes(User::ONLINE_MINUTES))
+            ->orderByDesc('last_seen_at')
+            ->get();
     }
 
     public function startSeason(): void
